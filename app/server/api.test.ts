@@ -42,7 +42,7 @@ test("a Retell failure becomes a 502 with a plain message, not a crash", async (
   const api = createApi({ env: { RETELL_READ_KEY: "k" }, makeReader: () => ({ listAgents: async () => { throw new Error("Retell 503 on listAgents"); } }) });
   const out = await api.agents();
   assert.equal(out.status, 502);
-  assert.match(out.body.error, /Retell 503/);
+  assert.match(out.body.error ?? "", /Retell 503/);
 });
 
 test("batches come from the injected read-only lister and pass through as-is", async () => {
@@ -54,5 +54,5 @@ test("a batch-listing failure becomes a 500 with a plain message", async () => {
   const api = createApi({ env: {}, listBatches: async () => { throw new Error("EACCES voice/batches"); } });
   const out = await api.batches();
   assert.equal(out.status, 500);
-  assert.match(out.body.error, /EACCES/);
+  assert.match(out.body.error ?? "", /EACCES/);
 });
