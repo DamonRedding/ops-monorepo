@@ -30,7 +30,7 @@ Only the ones that protect people and money:
 node --test tools/tests/*.test.mjs
 node --test "app/server/**/*.test.ts"
 node tools/check-app-boundary.mjs .
-agent-team-kit/scripts/selftest.sh
+bash agent-team-kit/scripts/selftest.sh
 
 # Console (synthetic data unless the server has RETELL_READ_KEY)
 cd app && npm install && npm run dev      # http://localhost:3000
