@@ -48,8 +48,8 @@ Mission: reproduce and route what's broken or confusing. Routing: bug → `route
 - **Invariants:**
   1. *No dialing contacts.* Why: a call can't be taken back, and penalties are per call. Enforced by: lane sessions
      use a Retell key with Call = No Access, so Retell refuses every call they try; the dialing key lives only in
-     Sam's password manager and reaches only the dispatch command; test calls only via `codex --profile
-     voice-test`, with a prompt on every call.
+     Sam's password manager and reaches only the dispatch command; Sam places test calls himself in Retell's
+     dashboard.
   2. *Every batch passes `check-call-batch.mjs`.* Why: consent, DNC, hours and attempt limits are mechanical,
      so a machine should check them. Enforced by: Sam dispatches only with `dispatch-batch.mjs`, which refuses if
      the DNC list lost a number or the batch's consent rows changed, re-checks every row at dial time, and asks
@@ -72,7 +72,6 @@ Mission: reproduce and route what's broken or confusing. Routing: bug → `route
 | CRM read / notes | crm MCP: `search_people`, `create_note` | R0 / R1 | Harbor, Bell |
 | Voice: edit draft agent | voice MCP: `update_agent_draft` | R1 | Bell |
 | Voice: read transcripts | voice MCP: `get_call_transcript` | R0 | Bell, Harbor |
-| Voice: test call to an approved number | voice MCP: `create_test_call` (voice-test profile only) | R2 gated | Bell |
 | Voice: call a contact / publish / campaign | voice MCP | **R3: disabled** | Sam only |
 | Payments | Stripe | **R3: disabled** | Sam only |
 

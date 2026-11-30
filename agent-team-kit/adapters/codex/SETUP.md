@@ -1,86 +1,69 @@
 # Running the kit in Codex
 
-Checked against the openai/codex source and docs in November 2026. Codex changes quickly. Where this file says
-**[source]**, the behaviour was read in Codex's code, not observed in a running Codex: confirm it once in yours
-(e.g. check `/mcp` shows no send tool). If anything here disagrees with your version's docs, the docs win; fix
-this file.
+Checked against the openai/codex source and docs in November 2026. Codex changes quickly. **[source]** marks
+behavior that was read in Codex's code, not observed in a running Codex. Confirm it once in your Codex: for
+example, check that `/mcp` shows no send tool. If this file disagrees with your version's docs, the docs win.
 
-## What maps to what
+## The one rule: gates live in your user-level config
+Put every tool gate in `~/.codex/config.toml`. Do not create a `.codex/config.toml` in the repo. A sync or an agent
+can change repo files, but neither reaches your home folder.
 
-| Kit concept | In Codex |
-|---|---|
-| Repo-wide rules | `AGENTS.md` at the repo root (paste `core/AGENTS.lanes-section.md` into it) |
-| Lane | One Codex session (CLI, IDE or app) in its own git worktree, started with that lane's launch prompt |
-| Lane charter | `audit/<lane>/CHARTER.md` (the launch prompt tells Codex to read it) |
-| Procedures | Skills in `.agents/skills/<name>/SKILL.md` |
-| Teammates | Subagents, spawned only when asked; custom roles in `.codex/agents/*.toml` |
-| Tool gating | `.codex/config.toml` → `[mcp_servers.<name>]` with `disabled_tools` for every send/publish/dial/pay tool, per-tool `approval_mode` · check with `scripts/check-tool-gates.mjs` |
-| Test calls | `codex --profile voice-test` → `$CODEX_HOME/voice-test.config.toml` |
-| Task tracking | `audit/<lane>/tasks.json` |
+1. Copy the settings from `config.toml.example` (in this folder) into `~/.codex/config.toml`.
+2. For each send tool that you connect (Gmail, a CRM), list its send tools in `disabled_tools`. List the server
+   in `tools/gates.json` too.
+3. Set the Retell server's `bearer_token_env_var` to `RETELL_READ_KEY`. That key has Agent = Read and
+   Call = No Access. Retell refuses every call made with it.
+4. Check the file:
+   ```sh
+   node agent-team-kit/scripts/check-tool-gates.mjs --gates tools/gates.json --codex ~/.codex/config.toml
+   ```
+   It must print PASS before any agent session starts.
 
-## 1. Instructions: AGENTS.md
-- Codex reads `~/.codex/AGENTS.md`, then every `AGENTS.md` from the repo root down to your working directory.
-- **The combined size is capped at 32 KiB by default (`project_doc_max_bytes`), and anything past the cap is
-  dropped without a warning.** Keep `AGENTS.md` short (check with `wc -c AGENTS.md`); procedures go in skills.
+**Keep `RETELL_DIAL_KEY` out of every Codex session.** It lives in your password manager. It reaches only the
+dispatch command (`op run -- node agent-team-kit/owner/dispatch-batch.mjs …`). Never put it in a server's
+`env_vars`, `env` or headers, or in a shell profile.
 
-## 2. Skills
-- Repo skills: `.agents/skills/<skill-name>/SKILL.md`. Codex registers a `.agents/skills` folder in every
-  directory between the project root and your working directory **[source]**. Personal: `~/.agents/skills/`.
-- Codex sees only each skill's name and description until it uses one. Invoke explicitly with `$skill-name`;
-  list with `/skills`. Restart Codex if a new skill doesn't appear.
-- Install the kit's skills: `agent-team-kit/scripts/install-skills.sh --codex`.
+## What each gate setting does [source]
+Read this before you trust a gate.
 
-## 3. Subagents and custom roles
-- Subagents spawn **only when asked** (in your prompt, AGENTS.md or a skill), and inherit the parent session's
-  sandbox and approvals. A custom agent file can't create a separate read-only sandbox, so **set permissions on
-  the lane session before it delegates.**
-- Copy `adapters/codex/agents/*.toml` to `.codex/agents/`. Cap concurrency: `[agents] max_concurrent_threads_per_session = 4`.
-
-## 4. Tool gating: what each setting really does [source]
-Read this before trusting any gate. It's why the kit's config looks the way it does.
-
-| Setting | Behaviour | Kit rule |
+| Setting | What it does | Kit rule |
 |---|---|---|
-| `disabled_tools = [...]` | These tools are removed from the server. | List every R2/R3 tool in `tools/gates.json` for that server. |
-| `enabled_tools = [...]` | An **allow-list**: when set, only these tools are registered; `disabled_tools` is applied after it. | Optional. |
-| `approval_mode = "prompt"` | Always asks a person. | Required on the test-call tool. |
-| `approval_mode = "approve"` | **Never asks.** | Only on R0 reads. Never on R1-R3. |
-| `approval_mode = "auto"` (the default) | Asks or not depending on the **vendor server's own** read-only annotation. A server that marks a dial tool read-only gets no prompt. | Never rely on it for anything that writes. |
-| `approval_mode = "writes"` | Asks only for tools not annotated read-only (same caveat). | Avoid for R2/R3. |
-| `default_tools_approval_mode` | Server-wide fallback for the above. | `"prompt"`. Never `"approve"`. |
-| `approval_policy = "never"` | Auto-approves MCP permission prompts when the sandbox has full disk access. | Never in a lane session. Use `"on-request"`. |
-| `enabled = false` on a server | Codex doesn't start it. | Fine for parking a server. |
+| `disabled_tools = [...]` | Removes these tools from the server | List every R2/R3 tool in `tools/gates.json` for that server |
+| `enabled_tools = [...]` | An allow-list: only these tools register. `disabled_tools` applies after it | Optional |
+| `approval_mode = "prompt"` | Always asks you | Use it for anything that writes |
+| `approval_mode = "approve"` | **Never asks** | Only on R0 reads. Never on R1-R3 |
+| `approval_mode = "auto"` (default) | Asks or not, based on the vendor's own read-only label. A server that labels a dial tool read-only gets no prompt | Never rely on it for writes |
+| `approval_mode = "writes"` | Asks only for tools not labeled read-only (same problem) | Avoid for R2/R3 |
+| `default_tools_approval_mode` | The server-wide fallback for the above | `"prompt"`. Never `"approve"` |
+| `approval_policy = "never"` | Approves MCP prompts automatically when the sandbox has full disk access | Never. Use `"on-request"` |
+| `enabled = false` on a server | Codex does not start the server | Fine for parking a server |
 
-`node agent-team-kit/scripts/check-tool-gates.mjs --gates tools/gates.json --codex .codex/config.toml` checks
-that every R2/R3 tool on a server you configured is unreachable, using the same filter logic as Codex's code. It
-must report PASS before a lane with those tools starts.
+Do not route approvals for R2/R3 actions to automatic review. A person makes those decisions.
 
-- Don't route approvals for R2/R3 actions to automatic review. Those decisions are a person's.
-- **Keep your dialing key out of every agent session.** It lives in your password manager and reaches only the
-  one dispatch command (`op run -- node agent-team-kit/owner/dispatch-batch.mjs …`). Never put it in a server's
-  `env_vars`, `env` or headers, or in a shell profile.
+## Retell's hosted MCP server
+Retell's server has three tools: `list_api_endpoints`, `get_api_endpoint_schema` and `invoke_api_endpoint`. The
+third tool can call any endpoint that the key allows. So the key is the gate, not the tool list. Set
+`invoke_api_endpoint` to `approval_mode = "prompt"`, or leave the server default at `"prompt"`.
 
-## 4a. Retell's hosted MCP server
-- Retell exposes three tools (`list_api_endpoints`, `get_api_endpoint_schema`, `invoke_api_endpoint`), and the
-  third can call any endpoint the key allows. So the gate is the **key**: agent sessions use a Retell key with
-  *Restrict permissions* on and **Call = No Access**; Retell then refuses every call with it, whatever code runs.
-- Set `invoke_api_endpoint`'s `approval_mode = "prompt"` or leave the server default at `"prompt"`; never `"approve"`.
+## Test calls
+Test calls: place them yourself in Retell's dashboard.
 
-## 5. The voice-test profile (the only place an agent may place a call)
-- `--profile voice-test` layers `$CODEX_HOME/voice-test.config.toml` (default `~/.codex/`) over your user config
-  for that session **[source]**. v2's nested `[profiles.voice-test.mcp_servers…]` example was the wrong shape.
-- **The project's `.codex/config.toml` outranks the profile [source]**, so a profile can't loosen it. That's
-  why the test server has its own name, `retell_test`, defined only in the profile file. Copy
-  `voice-test.config.toml.example` there and check it with `--codex ~/.codex/voice-test.config.toml`.
-- The test server uses a separate Retell key with Call = Edit. Codex prompts you for every call
-  (`approval_mode = "prompt"`): approve only `createPhoneCall` to a number in `voice/test-numbers.txt`. Unset the
-  test key in your shell when you finish testing.
+## Skills
+- In the export as shipped, the skills are in `agent-team-kit/skills/<name>/SKILL.md`. Point Codex at the file,
+  for example: "Use agent-team-kit/skills/voice-call-staging/SKILL.md."
+- After bootstrap, or after `agent-team-kit/scripts/install-skills.sh --codex`, they are also in
+  `.agents/skills/`. Then invoke a skill with `$skill-name`, and list skills with `/skills`. Restart Codex if a new
+  skill does not appear.
 
-## 6. Running several lanes
-- Each lane gets its own worktree and terminal:
+## AGENTS.md
+Codex reads `~/.codex/AGENTS.md`, then every `AGENTS.md` from the repo root down to your working directory. **The
+combined size is capped at 32 KiB by default (`project_doc_max_bytes`). Codex drops anything past the cap without
+a warning.** Keep `AGENTS.md` short (`wc -c AGENTS.md`).
+
+## Several lanes (optional)
+- Give each lane its own worktree and terminal:
   `git worktree add .worktrees/truth-session -b truth/session origin/main && cd .worktrees/truth-session && codex`
 - Paste the lane's launch prompt as the first message.
-
-## 7. Prompting Codex well
-Outcome-first and short: role, goal, success criteria, constraints, output, stop rules. State each approval rule
-once. Name the checks that prove the work; if one can't run, say so and run the next-best one.
+- Subagents spawn only when asked, and they inherit the parent session's sandbox and approvals. Set permissions on
+  the lane session before it delegates. Custom roles: copy `agents/*.toml` to the repo's `.codex/agents/`.
+  These files hold roles, not gates. Keep the gates in `~/.codex/config.toml`.

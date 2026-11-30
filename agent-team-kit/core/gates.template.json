@@ -1,28 +1,65 @@
 {
-  "_about": "Tool gate manifest. Save as tools/gates.json. Per MCP server, the exact tool names by risk tier: R0 read, R1 drafts and reversible writes, R2 sends or publishes (reaches people), R3 dials or pays (reaches people or money). Every R2/R3 tool must be denied in each agent config: Claude Code permissions.deny, Codex per-server disabled_tools. scripts/check-tool-gates.mjs checks exactly that. Server names are as the agent sees them: claude.ai connectors appear in Claude Code as claude_ai_<Name>; a server you configure yourself uses the name you gave it (gmail, twenty below). Add every publish or payment tool you connect (a site publish, a payment or checkout tool) under R2/R3 here, then deny it. When unsure of a tier, pick the higher one.",
+  "_about": "Tool gate manifest. Save as tools/gates.json. Per MCP server, the exact tool names by risk tier: R0 read, R1 drafts and reversible writes, R2 sends or publishes (reaches people), R3 dials or pays (reaches people or money). Every R2/R3 tool must be denied in each agent config: Claude Code permissions.deny, Codex per-server disabled_tools. scripts/check-tool-gates.mjs checks that, and fails closed: it also FAILS on any MCP server your configs define that isn't listed here (list it with its R2/R3 tools, empty lists if it has none, or with \"read_only\": true after you've checked it can't reach people or money), and on any env var name containing DIAL plus KEY, TOKEN or SECRET in an agent's MCP config. Agent sessions use RETELL_READ_KEY; the dialing key RETELL_DIAL_KEY is only for the owner's dispatch command. Server names are as the agent sees them: claude.ai connectors appear in Claude Code as claude_ai_<Name>; a server you configure yourself uses the name you gave it (gmail, twenty below). Add every publish or payment tool you connect (a site publish, a payment or checkout tool) under R2/R3 here, then deny it. When unsure of a tier, pick the higher one.",
   "servers": {
     "retell": {
       "_note": "Retell's hosted MCP server has three tools: list_api_endpoints, get_api_endpoint_schema and invoke_api_endpoint, which can call ANY endpoint the key allows (calls, batch calls, publishing, buying numbers). Tool names can't separate reading from dialing, so the gate is the key: agent sessions use a Retell key with 'Restrict permissions' on and Call = No Access, and Retell refuses every phone, batch and web call made with it. Nothing to deny here by name.",
-      "R0": ["list_api_endpoints", "get_api_endpoint_schema"],
+      "R0": [
+        "list_api_endpoints",
+        "get_api_endpoint_schema"
+      ],
       "R2": [],
       "R3": []
     },
     "claude_ai_Gmail": {
-      "R0": ["search_threads", "get_thread", "get_message", "list_drafts", "get_draft"],
-      "R1": ["create_draft", "update_draft"],
-      "R2": ["send_message", "reply", "forward"]
+      "R0": [
+        "search_threads",
+        "get_thread",
+        "get_message",
+        "list_drafts",
+        "get_draft"
+      ],
+      "R1": [
+        "create_draft",
+        "update_draft"
+      ],
+      "R2": [
+        "send_message",
+        "reply",
+        "forward"
+      ]
     },
     "gmail": {
-      "R1": ["create_draft", "update_draft"],
-      "R2": ["send_message", "reply", "forward"]
+      "R1": [
+        "create_draft",
+        "update_draft"
+      ],
+      "R2": [
+        "send_message",
+        "reply",
+        "forward"
+      ]
     },
     "claude_ai_Twenty": {
-      "R1": ["draft_email", "save_campaign"],
-      "R2": ["send_email", "send_campaign", "send_campaign_test"]
+      "R1": [
+        "draft_email",
+        "save_campaign"
+      ],
+      "R2": [
+        "send_email",
+        "send_campaign",
+        "send_campaign_test"
+      ]
     },
     "twenty": {
-      "R1": ["draft_email", "save_campaign"],
-      "R2": ["send_email", "send_campaign", "send_campaign_test"]
+      "R1": [
+        "draft_email",
+        "save_campaign"
+      ],
+      "R2": [
+        "send_email",
+        "send_campaign",
+        "send_campaign_test"
+      ]
     }
   }
 }

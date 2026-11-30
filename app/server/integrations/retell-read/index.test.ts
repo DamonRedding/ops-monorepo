@@ -76,5 +76,9 @@ test("ids are validated so a caller can't steer the path", async () => {
 
 test("refuses to start without a key, or with the dialing key's name in the environment", () => {
   assert.throws(() => createRetellReader({ apiKey: "" }), /RETELL_READ_KEY/);
-  assert.throws(() => createRetellReader({ apiKey: "k", env: { RETELL_DIAL_API_KEY: "x" } }), /dialing key/);
+  assert.throws(() => createRetellReader({ apiKey: "k", env: { RETELL_DIAL_KEY: "x" } }), /dialing key/);
+  // Same shape rule as check-tool-gates: DIAL plus KEY, TOKEN or SECRET.
+  assert.throws(() => createRetellReader({ apiKey: "k", env: { VOICE_DIAL_TOKEN: "x" } }), /dialing key/);
+  assert.throws(() => createRetellReader({ apiKey: "k", env: { dialer_secret: "x" } }), /dialing key/);
+  assert.doesNotThrow(() => createRetellReader({ apiKey: "k", env: { DIAL_TIMEOUT: "5" } }));
 });

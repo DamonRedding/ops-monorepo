@@ -37,9 +37,9 @@ const ID = /^[A-Za-z0-9_-]{1,128}$/;
 export function createRetellReader(opts: ReaderOptions) {
   if (!opts.apiKey) throw new Error("RETELL_READ_KEY is not set (a Retell key with Call = No Access)");
   const env = opts.env ?? (typeof process !== "undefined" ? process.env : {});
-  // The owner's dialing key must never be in the app's environment. Matched by shape, not by name, so this file
-  // doesn't contain the name the boundary check forbids.
-  const leaked = Object.keys(env).filter((k) => /DIAL/i.test(k) && /KEY/i.test(k) && env[k]);
+  // The owner's dialing key must never be in the app's environment. Matched by shape, not by name (the same rule
+  // as agent-team-kit/scripts/check-tool-gates.mjs): DIAL plus KEY, TOKEN or SECRET.
+  const leaked = Object.keys(env).filter((k) => /DIAL/i.test(k) && /KEY|TOKEN|SECRET/i.test(k) && env[k]);
   if (leaked.length) throw new Error(`a dialing key (${leaked.join(", ")}) is in the app's environment; remove it. The app may hold only the read-scoped key`);
 
   const fetchImpl = opts.fetchImpl ?? fetch;

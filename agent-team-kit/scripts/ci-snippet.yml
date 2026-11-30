@@ -22,6 +22,7 @@ jobs:
           args="--gates tools/gates.json"
           [ -f .codex/config.toml ] && args="$args --codex .codex/config.toml"
           [ -f .claude/settings.json ] && args="$args --claude .claude/settings.json"
+          [ -f .mcp.json ] && args="$args --claude .mcp.json"
           node agent-team-kit/scripts/check-tool-gates.mjs $args
       - name: Kit gate tests (offline)
         run: agent-team-kit/scripts/selftest.sh

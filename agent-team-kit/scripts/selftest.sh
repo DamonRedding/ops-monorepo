@@ -15,7 +15,7 @@ step "2/4 tests";       out="$(node --test --test-reporter=spec tests/*.test.mjs
                         echo "$out" | grep -E '^ℹ (tests|pass|fail)' || true
 step "3/4 config deny-coverage"
 node scripts/check-tool-gates.mjs --gates core/gates.template.json \
-  --claude adapters/claude-code/settings.json.example \
-  --codex adapters/codex/config.toml.example --codex adapters/codex/voice-test.config.toml.example | tail -1
+  --claude adapters/claude-code/settings.json.example --claude adapters/claude-code/mcp.json.example \
+  --codex adapters/codex/config.toml.example | tail -1
 step "4/4 validator";   node skills/voice-call-staging/scripts/check-call-batch.mjs --self-test
 printf '\nSELFTEST PASSED\n'

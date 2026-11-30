@@ -33,8 +33,9 @@ jobs:
         run: |
           args="--gates tools/gates.json"
           [ -f .claude/settings.json ] && args="$args --claude .claude/settings.json"
+          [ -f .mcp.json ] && args="$args --claude .mcp.json"
           [ -f .codex/config.toml ] && args="$args --codex .codex/config.toml"
-          if [ "$args" = "--gates tools/gates.json" ]; then echo "no agent config (.claude/settings.json, .codex/config.toml) yet"; else node agent-team-kit/scripts/check-tool-gates.mjs $args; fi
+          if [ "$args" = "--gates tools/gates.json" ]; then echo "no repo-level agent config; check your user-level config with the README command"; else node agent-team-kit/scripts/check-tool-gates.mjs $args; fi
   secrets:
     name: no secrets in the repo (gitleaks)
     runs-on: ubuntu-latest
