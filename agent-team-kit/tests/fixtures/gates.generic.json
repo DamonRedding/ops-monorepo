@@ -1,68 +1,16 @@
 {
-  "_about": "Test fixture: a generic vendor whose MCP server exposes one tool per action (not Retell). Used by the tier tests.",
+  "_about": "Test fixture: a generic vendor whose MCP server exposes one tool per action (not Retell).",
   "servers": {
     "voice": {
-      "R0": [
-        "list_agents",
-        "list_calls",
-        "get_call_transcript"
-      ],
-      "R1": [
-        "update_agent_draft"
-      ],
-      "R2": [
-        "publish_agent",
-        "create_test_call"
-      ],
-      "R3": [
-        "create_call",
-        "start_outbound_call",
-        "create_campaign",
-        "buy_phone_number"
-      ],
-      "test_call_tool": "create_test_call",
-      "test_server_name": "voice_test"
+      "R0": ["list_agents", "list_calls", "get_call_transcript"],
+      "R1": ["update_agent_draft"],
+      "R2": ["publish_agent", "create_test_call"],
+      "R3": ["create_call", "start_outbound_call", "create_campaign", "buy_phone_number"]
     },
     "email": {
-      "R0": [
-        "search_threads"
-      ],
-      "R1": [
-        "create_draft",
-        "update_draft"
-      ],
-      "R2": [
-        "send_message"
-      ],
-      "R3": []
+      "R0": ["search_threads"],
+      "R1": ["create_draft", "update_draft"],
+      "R2": ["send_message"]
     }
-  },
-  "_ungated_note": "MCP servers the owner has decided can't reach people or money (e.g. a docs search). Each needs a reason. Anything else that isn't under servers is blocked.",
-  "ungated_servers": [],
-  "_shell_note": "Regular expressions (case-insensitive) matched against every shell command an agent runs: the owner's tools and zone, writes to owner-only files, force pushes. They're a tripwire, not the control: owner signatures and the sandbox are. A determined agent can evade a regex; it can't forge a signature or write outside a sandbox.",
-  "shell_block_patterns": [
-    "dispatch-batch|approve-batch|owner/(init|sign)\\.sh|\\bdispatch-",
-    "\\.config/agent-team-kit",
-    "(>|\\btee\\b|\\bcp\\b|\\bmv\\b|\\brm\\b|\\bln\\b|\\bsed\\s+-i|\\bperl\\s+-[a-z]*i|\\btruncate\\b|\\bdd\\b|\\binstall\\b|writeFile|open\\().*(voice/(approvals|counsel)|voice/(voice-config\\.json|launch-gates\\.json|pilot-design\\.md|test-numbers\\.txt)|tools/gates\\.json|\\.sig\\b)",
-    "git\\s+push\\s+(.*\\s)?(-f|--force|--force-with-lease|\\+\\S+)(\\s|$)",
-    "git\\s+add\\s+(\\.|-A|--all)(\\s|$)"
-  ],
-  "_credentials_note": "Environment variable names that hold the owner's DIALING credential. They must never appear in any agent session's MCP config (Codex env_vars/env, Claude .mcp.json env). Separating this key from agent sessions is what makes it impossible, not merely forbidden, for an agent to dial.",
-  "dial_credential_env": [
-    "RETELL_DIAL_API_KEY",
-    "VOICE_DIAL_API_KEY"
-  ],
-  "_owner_only_note": "Files only the owner writes. Claude Code denies Edit/Write on them; Codex has no per-path write deny, so there the control is that dispatch-batch.mjs checks their hashes and asks the owner to type the batch hash.",
-  "owner_only_paths": [
-    "voice/approvals/**",
-    "voice/counsel/**",
-    "voice/voice-config.json",
-    "voice/launch-gates.json",
-    "voice/pilot-design.md",
-    "voice/test-numbers.txt",
-    "tools/gates.json",
-    "**/*.sig"
-  ],
-  "_owner_zone_note": "The owner zone (default ~/.config/agent-team-kit/<repo>) holds the dispatcher, the adapter, the dialing key and the signing key. Agent sessions must not be able to read or write it.",
-  "owner_zone": "~/.config/agent-team-kit"
+  }
 }

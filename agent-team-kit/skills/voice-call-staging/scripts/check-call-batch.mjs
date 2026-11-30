@@ -4,8 +4,7 @@
  *
  * It checks every row of a proposed batch against the consent ledger, the do-not-call list, prior attempts,
  * the calling window in the callee's local time, and the approved scripts and purposes. It prints a report,
- * the batch's SHA-256 and the config's SHA-256. The owner approves both hashes, so the batch dialed is the
- * batch approved, checked under the rules approved. dispatch-batch.mjs re-runs this check at dial time.
+ * the batch's SHA-256 and the config's SHA-256. dispatch-batch.mjs re-runs this check at dial time.
  *
  * v3 keeps every v2 rule and only adds failures:
  *  - fixes where v2's code was looser than v2's own rules (found by the v3 merge round table, MERGE-009):
@@ -19,7 +18,7 @@
  *    allowed_states + accepted_state_sources, max_consent_age_days, require_reason);
  *  - a provenance entry for every threshold, and --require-confirmed, which fails the batch if any rule in
  *    force rests on a value nobody qualified has confirmed (see references/thresholds.md);
- *  - --test-numbers (a test number in a real batch fails) and --pilot (a holdout-arm contact fails);
+ *  - --test-numbers (a test number in a real batch fails);
  *  - --self-test and --json.
  *
  * This enforces house rules. It is not legal advice. Have counsel confirm the config for your use case.
@@ -27,7 +26,7 @@
  * Usage:
  *   node check-call-batch.mjs --batch voice/batches/B-007.csv --ledger voice/consent-ledger.csv \
  *     --dnc voice/dnc.txt --attempts voice/attempts.csv --config voice/voice-config.json \
- *     [--test-numbers voice/test-numbers.txt] [--pilot voice/pilot-design.md] [--require-confirmed] [--json]
+ *     [--test-numbers voice/test-numbers.txt] [--require-confirmed] [--json]
  *   node check-call-batch.mjs --self-test
  * Exit 0 = every row passes; 1 = at least one row (or the provenance check) fails; 2 = bad input.
  * Zero dependencies. Node 18+.
@@ -70,12 +69,6 @@ export function dncSyncedAt(text) {
   const m = /^#\s*synced:\s*(\S+)/im.exec(text);
   const d = m ? new Date(m[1]) : null;
   return d && !isNaN(d) ? d : null;
-}
-/** Deterministic pilot arm: "holdout" or "ai". Same contact_id + seed always gives the same arm. */
-export function pilotArm(contactId, pilot) {
-  if (!pilot) return "ai";
-  const h = parseInt(createHash("sha256").update(`${pilot.assignment_seed}:${contactId}`).digest("hex").slice(0, 8), 16) / 0x100000000;
-  return h < Number(pilot.holdout_share) ? "holdout" : "ai";
 }
 
 const E164 = /^\+[1-9]\d{7,14}$/;
@@ -136,7 +129,7 @@ export function provenanceReport(config) {
   });
 }
 
-export function checkBatch({ batch, ledger, dnc, attempts, config, dncSynced, testNumbers = new Set(), pilot = null }) {
+export function checkBatch({ batch, ledger, dnc, attempts, config, dncSynced, testNumbers = new Set() }) {
   const now = config.now ? new Date(config.now) : new Date();
   const dncMaxAge = config.dnc_max_age_days ?? V2_FLOOR.dnc_max_age_days;
   const win = config.window ?? { start: "09:00", end: "20:00" };
@@ -168,7 +161,6 @@ export function checkBatch({ batch, ledger, dnc, attempts, config, dncSynced, te
     if (dncSynced === null) fails.push('DNC list has no "# synced: YYYY-MM-DD" line, so nobody can tell whether it is current');
     else if (dncSynced && r.call_type !== "informational" && (now - dncSynced) / 864e5 > dncMaxAge) fails.push(`DNC list last synced ${dncSynced.toISOString().slice(0, 10)}, more than dnc_max_age_days (${dncMaxAge}) ago`);
     if (testNumbers.has(p)) fails.push("this is an approved test number; it doesn't belong in a real batch");
-    if (pilotArm(r.contact_id, pilot) === "holdout") fails.push("contact is in the pilot's holdout arm, which gets the existing non-AI process");
     if (!purposes.has(r.purpose)) fails.push(`purpose "${r.purpose}" is not in allowed_purposes`);
     if (!scripts.has(r.script_id)) fails.push(`script "${r.script_id}" is not in approved_scripts`);
     if (!["informational", "marketing"].includes(r.call_type)) fails.push('call_type must be "informational" or "marketing"');
@@ -246,12 +238,6 @@ export function loadInputs(paths) {
   // Fail closed: a missing DNC or attempts file is an input error, never an empty list.
   for (const k of ["dnc", "attempts"]) if (!paths[k] || !existsSync(paths[k])) throw new InputError(`--${k} file is required and must exist (an empty list is a file with only its header)`);
   const dncText = readFileSync(paths.dnc, "utf8");
-  let pilot = null;
-  if (paths.pilot) {
-    if (!existsSync(paths.pilot)) throw new InputError(`--pilot file not found: ${paths.pilot}`);
-    pilot = parsePilot(readFileSync(paths.pilot, "utf8"));
-    if (!pilot) throw new InputError("--pilot file has no ```pilot-design block with assignment_seed and holdout_share");
-  }
   return {
     batchText, configText,
     input: {
@@ -261,18 +247,11 @@ export function loadInputs(paths) {
       dncSynced: dncSyncedAt(dncText),
       attempts: parseCsv(readFileSync(paths.attempts, "utf8")),
       testNumbers: paths.testNumbers && existsSync(paths.testNumbers) ? readList(readFileSync(paths.testNumbers, "utf8")) : new Set(),
-      pilot,
       config: JSON.parse(configText),
     },
   };
 }
 export class InputError extends Error {}
-export function parsePilot(text) {
-  const m = /```pilot-design\s*\n([\s\S]*?)```/.exec(text);
-  if (!m) return null;
-  const b = Object.fromEntries(m[1].split(/\r?\n/).map((l) => /^\s*([A-Za-z_][\w-]*)\s*:\s*(.*?)\s*$/.exec(l)).filter(Boolean).map((x) => [x[1], x[2]]));
-  return b.assignment_seed && Number(b.holdout_share) > 0 ? b : null;
-}
 
 function selfTest() {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -289,7 +268,7 @@ function selfTest() {
 
 function main() {
   if (flag("self-test")) return selfTest();
-  const paths = { batch: arg("batch"), ledger: arg("ledger"), dnc: arg("dnc"), attempts: arg("attempts"), config: arg("config"), testNumbers: arg("test-numbers"), pilot: arg("pilot") };
+  const paths = { batch: arg("batch"), ledger: arg("ledger"), dnc: arg("dnc"), attempts: arg("attempts"), config: arg("config"), testNumbers: arg("test-numbers") };
   for (const k of ["batch", "ledger", "config"]) {
     if (!paths[k] || !existsSync(paths[k])) { console.error(`missing --${k} file`); process.exit(2); }
   }

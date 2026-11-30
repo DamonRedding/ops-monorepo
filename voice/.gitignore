@@ -1,0 +1,11 @@
+# Real call data never enters git (or the export): phone numbers, consent evidence, do-not-call lists, transcripts.
+*.csv
+consent/
+dnc*.txt
+transcripts/
+batches/
+# ...but examples and synthetic fixtures stay tracked.
+!.gitignore
+!*.example*
+!fixtures/
+!fixtures/**

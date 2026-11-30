@@ -47,13 +47,13 @@ Mission: reproduce and route what's broken or confusing. Routing: bug → `route
   platform, CRM notes.
 - **Invariants:**
   1. *No dialing contacts.* Why: a call can't be taken back, and penalties are per call. Enforced by: lane sessions
-     use a Retell key with Call = No Access; voice-guard allows only read endpoints through `invoke_api_endpoint`;
-     the dialing key lives only in Sam's owner zone; test calls only via `codex --profile voice-test`, with a
-     prompt on every call.
+     use a Retell key with Call = No Access, so Retell refuses every call they try; the dialing key lives only in
+     Sam's password manager and reaches only the dispatch command; test calls only via `codex --profile
+     voice-test`, with a prompt on every call.
   2. *Every batch passes `check-call-batch.mjs`.* Why: consent, DNC, hours and attempt limits are mechanical,
-     so a machine should check them. Enforced by: Sam dispatches only with `dispatch-batch.mjs`, which refuses a
-     batch whose hashes don't match `voice/approvals/`, re-checks every row at dial time, and asks Sam to type
-     the batch hash.
+     so a machine should check them. Enforced by: Sam dispatches only with `dispatch-batch.mjs`, which refuses if
+     the DNC list lost a number or the batch's consent rows changed, re-checks every row at dial time, and asks
+     Sam to type y before dialing.
   3. *Disclosure in the first sentence; never claim to be human.* Why: honesty, the EU AI Act, and state laws
      (UT, ME); the FCC has proposed the same. Enforced by: the script checklist, the adversary review, and the
      transcript review.

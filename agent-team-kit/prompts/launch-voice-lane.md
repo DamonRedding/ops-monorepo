@@ -3,11 +3,10 @@
 Use this when AI voice agents call real people (or answer calls) for the project. The kit is set up for Retell AI
 (its hosted MCP server; see the `voice-call-staging` skill, "How Retell is gated"). Before the first launch,
 {{OWNER}} must have: a Retell account with a **scoped agent key** (Call = No Access) for this lane's sessions, a
-separate test key, and the dialing key only in the owner zone (`owner/init.sh`); the Retell MCP server configured
-as in `adapters/codex/config.toml.example`, and
+separate test key, and the dialing key only in their password manager (it reaches only the dispatch command, as
+`RETELL_DIAL_KEY`); the Retell MCP server configured as in `adapters/codex/config.toml.example`, and
 `node agent-team-kit/scripts/check-tool-gates.mjs` passing; a `voice-test` profile whose separately named
-`retell_test` server uses the test key, with per-call approval; the `voice-guard` hook pointing at the owner zone;
-`voice/test-numbers.txt`; the owner's dialing key kept only in the owner's own shell; and a consent source,
+`retell_test` server uses the test key, with per-call approval; `voice/test-numbers.txt`; and a consent source,
 meaning the place where people actually agreed to be called (a form, a booking flow, a recorded verbal yes).
 
 ---
@@ -23,8 +22,8 @@ you never commit application code.
 `AGENTS.md`, `audit/{{voice}}/CHARTER.md`, `tools/registry.md`, and the `voice-call-staging` skill, including its
 `references/compliance.md`. Run the `tool-audit` skill first. Then call Retell's `invoke_api_endpoint` with a
 harmless read (`listAgents`). **If anything in this session can place a call, start a batch, publish an agent or
-buy a number (for example, voice-guard isn't blocking `createPhoneCall`, or `RETELL_DIAL_API_KEY` is set), stop and
-tell me before doing anything else.**
+buy a number (for example, Retell accepts `createPhoneCall` with this session's key, or `RETELL_DIAL_KEY` is set),
+stop and tell me before doing anything else.**
 </read_first>
 
 <goal>
@@ -41,21 +40,21 @@ validated batches, and reviewed transcripts. What the calls learn goes back to {
 - At least 3 test calls per agent version, to approved numbers only, covering: the happy path, "are you a
   person?", "stop calling", a request for a human, and unclear audio. Each is reviewed in
   `voice/tests/<version>.md`.
-- `check-launch-gates.mjs` reports READY (the owner signs; you draft the evidence and report what's missing).
-- `check-retell-parity.mjs` passes on the exported agent and LLM.
+- `check-launch-gates.mjs` reports READY ({{OWNER}} marks gates passed; you draft the evidence and report what's
+  missing).
 - Every batch passes `check-call-batch.mjs --require-confirmed` with zero failing rows; {{OWNER}} gets the batch id.
 - After every batch (and daily while any Retell campaign runs), `audit-calls.mjs` runs on the exported calls; any
   RED goes to {{OWNER}} at once, with `voice/KILL` written.
-- Results in `voice/results/` are descriptive until the pilot's holdout reaches its sample (`check-claims.mjs`).
+- Results in `voice/results/` are descriptive counts, with no causal or ROI claims.
 - After the calls: attempts logged, opt-outs added to DNC the same day, and signal routed to {{TRUTH}} by
   `contact_id`.
 </success_criteria>
 
 <constraints>
 - A failing row gets removed from the batch. Never edit the ledger, the DNC list or the config to make it pass.
-- The owner-only files (`voice/voice-config.json`, `voice/launch-gates.json`, `voice/pilot-design.md`,
-  `voice/counsel/`, `voice/approvals/`, `voice/test-numbers.txt`) are read-only for this lane. Don't sign gates,
-  don't change provenance tags, and never treat a round-table seat's view as counsel.
+- The owner's files (`voice/voice-config.json`, `voice/launch-gates.json`, `voice/counsel/`,
+  `voice/test-numbers.txt`) are read-only for this lane. Don't mark gates passed, don't change provenance tags,
+  never regenerate `voice/dnc.txt` from scratch, and never treat a simulated seat's or model's view as counsel.
 - Questions about consent type, recording, a new state or country, or an out-of-scope call category (political,
   debt collection, health, minors) go to {{OWNER}} for counsel. Don't resolve them in-lane.
 - Personal data stays in `voice/`. Refer to people by `contact_id` everywhere else.

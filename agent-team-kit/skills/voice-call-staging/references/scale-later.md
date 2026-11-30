@@ -1,7 +1,7 @@
 # Scale later: what the kit deliberately leaves out of a solo pilot
 
-The round-table blueprint (`reference/voice-blueprint/blueprint.md`) was written for a team running a
-production speed-to-lead dialer. Most of it over-builds a one-person pilot, and gates that don't get used stop
+The v3 round table's voice blueprint (kept by the kit's maintainer, not shipped) was written for a team running
+a production speed-to-lead dialer. Most of it over-builds a one-person pilot, and gates that don't get used stop
 protecting anyone. The v3 merge round table cut these items to here, with what replaces each. Bring one back
 when a reopen trigger fires — restore **that one item**, not the whole blueprint.
 
@@ -20,10 +20,10 @@ the standing dialer; or a zero-tolerance event happens that a cut item would hav
 | Cross-channel reserve-then-dial budget | v2's 1 per 24h and 3 per 30 days, by phone and `contact_id`; the dispatcher reserves before dialing |
 | 20 and 5 phone-audio runs per scenario; LLM-judge calibration | 3+ reviewed test calls per agent version over a fixed set; **no LLM judge decides any gate** |
 | The stop table's rate thresholds, canary checkpoints, economics stop | Zero-tolerance halt only: any dial to a revoked/DNC number, a human claim, a missed disclosure or an out-of-window dial stops dispatch (`voice/KILL`) |
-| Carrier-propagated correlation IDs, pinned-manifest release CI | The dispatcher's `correlation_id` + script and config hashes in the approval |
+| Carrier-propagated correlation IDs, pinned-manifest release CI | The dispatcher's `correlation_id` and the batch hash in its log |
 | Signed-webhook dead-letter queue, P99 suppression latency | End-state review and same-day opt-out → DNC; the next batch fails if it isn't done |
 | Lead tiering, scoring sign-off, pre-announce text | Removed (each adds a surface) |
-| Five-test live sequence | The holdout only (`pilot-design.md`) |
+| Five-test live sequence | Descriptive results only; no causal claims |
 
 ## Vendor checklist (one page, before choosing a platform)
 - A static first message played verbatim, with no model in its path.
@@ -31,7 +31,7 @@ the standing dialer; or a zero-tolerance event happens that a cut item would hav
   or DPA document; a deletion API.
 - Keypad (DTMF) input captured while the first message plays.
 - Machine detection that can hang up without speaking.
-- A read-only export of the agent configuration, so its hash can go in the approval.
+- A read-only export of the agent configuration, so you can check what's published.
 - Signed webhooks.
-- API keys or roles that can't dial or publish, for agent sessions, and a separate key for the owner's dialer.
+- API keys or roles that can't dial or publish, for agent sessions, and a separate key for your dialer.
 - Test calls restricted to verified numbers, if available.

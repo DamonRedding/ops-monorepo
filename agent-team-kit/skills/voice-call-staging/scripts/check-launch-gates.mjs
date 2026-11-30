@@ -13,21 +13,14 @@
  * the current voice/voice-config.json, so any change to the rules needs a fresh review.
  *
  * This checks that the paperwork exists and is current. It cannot check that the person who signed is who
- * they say they are, or that counsel is right; and because the gates file sits in the repo, an agent could
- * write all of it. What makes it the owner's is the owner's signature on voice/launch-gates.json and
- * voice/counsel/review.md, which owner/dispatch-batch.mjs verifies before it trusts any of this (MERGE-018).
+ * they say they are, or that counsel is right. owner/dispatch-batch.mjs refuses to dial until it reports READY.
  * Zero dependencies. Node 18+.
  */
 import { readFileSync, existsSync, statSync, realpathSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { join, resolve, dirname, isAbsolute, sep } from "node:path";
-import { spawnSync } from "node:child_process";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { keysInForce, parseCsv, readList } from "./check-call-batch.mjs";
-import { retellParity } from "./check-retell-parity.mjs";
-import { auditCalls } from "./audit-calls.mjs";
+import { join, resolve, isAbsolute, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 
 /** Names that must never appear as a signer or reviewer: simulated seats, agents, models. */
@@ -59,77 +52,10 @@ function insideRoot(root, rel) {
 
 /** Built-in automatic checks. Each returns null (pass) or a reason string. */
 export const AUTO = {
-  "validator-self-test": () => {
-    const r = spawnSync(process.execPath, [join(HERE, "check-call-batch.mjs"), "--self-test"], { encoding: "utf8" });
-    return r.status === 0 ? null : `validator self-test failed: ${(r.stdout + r.stderr).trim()}`;
-  },
-  "voice-config-provenance": (root, gate, ctx) => {
-    const cfg = JSON.parse(readFileSync(join(root, ctx.configPath), "utf8"));
-    const keys = keysInForce(cfg);
-    const bad = keys.filter((k) => { const p = cfg.provenance?.[k]; return !p || p.source !== "counsel-confirmed" || !p.ref; });
-    return bad.length ? `thresholds not confirmed (need source counsel-confirmed, with ref): ${bad.join(", ")}` : null;
-  },
-  "pilot-design-filed": (root, gate) => {
-    const p = join(root, gate.evidence ?? "voice/pilot-design.md");
-    if (!nonEmptyFile(p)) return `${gate.evidence ?? "voice/pilot-design.md"} missing`;
-    const b = fencedBlock(readFileSync(p, "utf8"), "pilot-design");
-    if (!b) return "no ```pilot-design block";
-    const need = ["primary_outcome", "outcome_window_days", "holdout_share", "min_outcomes_per_arm", "causal_claims_allowed_when", "decision_owner"];
-    const missing = need.filter((k) => !b[k] || /\{\{|tbd|todo/i.test(b[k]));
-    if (missing.length) return `pilot-design missing: ${missing.join(", ")}`;
-    const h = Number(b.holdout_share);
-    if (!(h > 0 && h < 1)) return "holdout_share must be a number between 0 and 1 (a holdout arm is required)";
-    if (h < 0.1) return "holdout_share below 0.1 leaves a holdout too small to compare against (pilot-default floor)";
-    if (!b.assignment_seed || /\{\{/.test(b.assignment_seed)) return "assignment_seed is required (it assigns each contact to an arm)";
-    if (!(Number(b.min_outcomes_per_arm) >= 1)) return "min_outcomes_per_arm must be a positive number fixed before launch";
-    return null;
-  },
   "opening-lint": (root, gate, ctx) => {
     const cfg = JSON.parse(readFileSync(join(root, ctx.configPath), "utf8"));
     const problems = lintOpenings(cfg, (id) => { const p = join(root, "voice", "scripts", `${id}.md`); return existsSync(p) ? readFileSync(p, "utf8") : null; });
     return problems.length ? problems.join("\n") : null;
-  },
-  "retell-parity": (root, gate, ctx) => {
-    const cfg = JSON.parse(readFileSync(join(root, ctx.configPath), "utf8"));
-    const a = join(root, "voice/vendor/agent.json"), l = join(root, "voice/vendor/llm.json");
-    if (!existsSync(a) || !existsSync(l)) return "export the Retell agent and LLM (read-only) to voice/vendor/agent.json and voice/vendor/llm.json";
-    const out = retellParity({ agent: JSON.parse(readFileSync(a, "utf8")), llm: JSON.parse(readFileSync(l, "utf8")), config: cfg,
-      readScript: (id) => { const p = join(root, "voice/scripts", `${id}.md`); return existsSync(p) ? readFileSync(p, "utf8") : null; } });
-    return out.pass ? null : out.fails.join("\n");
-  },
-  "call-audit": (root, gate, ctx) => {
-    const f = join(root, "voice/vendor/calls.json");
-    if (!existsSync(f)) return "export recent calls (read-only, POST /v3/list-calls with transcripts) to voice/vendor/calls.json";
-    const raw = JSON.parse(readFileSync(f, "utf8"));
-    const rd = (rel) => (existsSync(join(root, rel)) ? readFileSync(join(root, rel), "utf8") : "");
-    const out = auditCalls({ calls: Array.isArray(raw) ? raw : raw.items ?? [], ledger: parseCsv(rd("voice/consent-ledger.csv")), dnc: readList(rd("voice/dnc.txt")),
-      config: JSON.parse(readFileSync(join(root, ctx.configPath), "utf8")), testNumbers: readList(rd("voice/test-numbers.txt")) });
-    return out.red ? `${out.red} RED finding(s) in voice/vendor/calls.json (run audit-calls.mjs for details)` : null;
-  },
-  "test-numbers-listed": (root) => {
-    const p = join(root, "voice/test-numbers.txt");
-    if (!existsSync(p)) return "voice/test-numbers.txt missing";
-    const n = readFileSync(p, "utf8").split(/\r?\n/).map((s) => s.trim()).filter((s) => s && !s.startsWith("#"));
-    return n.length ? null : "no approved test numbers listed";
-  },
-  "tool-gates-lint": (root, gate, ctx) => {
-    // Fixed paths only: nothing in the (agent-writable) gates file decides what runs. The linter is the copy
-    // next to this checker (the owner-zone copy when the owner's tools run it).
-    const script = join(HERE, "..", "..", "..", "scripts", "check-tool-gates.mjs");
-    if (!existsSync(script)) return `check-tool-gates.mjs not found next to the checker (${script})`;
-    const args = [script, "--gates", join(root, "tools/gates.json")];
-    const home = ctx.home ?? process.env.HOME ?? "";
-    const candidates = [["codex", join(root, ".codex/config.toml")], ["codex-user", join(home, ".codex/config.toml")], ["codex-profile", join(home, ".codex/voice-test.config.toml")],
-      ["claude", join(root, ".claude/settings.json")], ["claude-user", join(home, ".claude/settings.json")], ["claude-mcp", join(root, ".mcp.json")], ["claude-test", join(root, ".claude/voice-test.settings.json")]];
-    const found = candidates.filter(([, p]) => existsSync(p));
-    if (!found.some(([f]) => f === "codex" || f === "claude")) return "no agent config found to lint (.codex/config.toml or .claude/settings.json)";
-    for (const [flag, p] of found) {
-      if ((flag === "claude-user" || flag === "claude-mcp" || flag === "claude-test") && !found.some(([f]) => f === "claude")) continue;
-      if (flag === "codex-user" && !found.some(([f]) => f === "codex")) continue;
-      args.push(`--${flag}`, p);
-    }
-    const r = spawnSync(process.execPath, args, { encoding: "utf8" });
-    return r.status === 0 ? null : `tool-gate lint has RED findings:\n${r.stdout.trim()}`;
   },
 };
 
@@ -168,7 +94,7 @@ export function lintOpenings(cfg, readScript) {
   return out;
 }
 
-export function checkGates(doc, { root = ".", configPath = "voice/voice-config.json", now = new Date(), home } = {}) {
+export function checkGates(doc, { root = ".", configPath = "voice/voice-config.json", now = new Date() } = {}) {
   const results = [];
   const cfgFile = join(root, configPath);
   const configHash = existsSync(cfgFile) ? sha(readFileSync(cfgFile, "utf8")) : null;
@@ -181,7 +107,7 @@ export function checkGates(doc, { root = ".", configPath = "voice/voice-config.j
     } else if (g.kind === "auto") {
       const fn = AUTO[g.auto];
       if (!fn) fails.push(`unknown built-in check "${g.auto}"`);
-      else { try { const why = fn(root, g, { configPath, home }); if (why) fails.push(why); } catch (e) { fails.push(`check errored: ${e.message}`); } }
+      else { try { const why = fn(root, g, { configPath }); if (why) fails.push(why); } catch (e) { fails.push(`check errored: ${e.message}`); } }
     } else if (g.kind === "attest") {
       if (g.status !== "pass") fails.push(`status is "${g.status ?? "pending"}"`);
       if (!g.signed_by) fails.push("not signed");

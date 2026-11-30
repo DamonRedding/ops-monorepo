@@ -23,10 +23,10 @@ for your use case. The point of the tag is that nobody, human or agent, can mist
 1. **Staging** (`check-call-batch.mjs`): prints the provenance of every rule in force; a value looser than
    v2's floor without `counsel-confirmed` is a config error (exit 2); nothing can widen the window past
    08:00-21:00 callee-local.
-2. **Dispatch** (`dispatch-batch.mjs`, and the launch gate `G2-thresholds-confirmed`): refuses until every rule
-   in force is `counsel-confirmed` with a `ref`, and refuses if counsel's review covered a different
-   `voice-config.json` (hash). So changing any rule means a fresh review.
-3. **Agents never edit `provenance`.** In Claude Code the file is write-denied; elsewhere the hash checks catch it.
+2. **Dispatch** (`dispatch-batch.mjs`): refuses until every rule in force is `counsel-confirmed` with a `ref`, and
+   (through the counsel-reviewed launch gates) refuses if counsel's review covered a different `voice-config.json`
+   (hash). So changing any rule means a fresh review.
+3. **Agents never edit `provenance`.** It's yours; the counsel-review hash catches an edit to the config.
 
 ## Values in v3 and where they came from
 | Key | Default | Source |
@@ -36,9 +36,7 @@ for your use case. The point of the tag is that nobody, human or agent, can mist
 | `written_consent_required_for` | `["marketing"]` | kit v2 reading of the TCPA |
 | `dnc_max_age_days` | 31 | v3 (a candidate rule for counsel: the telemarketing registry-access requirement; unverified) |
 | `dispatch.max_dials_per_run` | 25 | v3 pilot-default (an operational cap, not a legal one) |
-| approval window | at most 24 hours | v3 (the round table proposed 4 hours; see merge/decisions.md MERGE-010) |
-| `holdout_share`, sample size | set by you | `pilot-design.md`; the label DESCRIPTIVE/POWERED is computed |
 
-The round table's blueprint (`reference/voice-blueprint/blueprint.md`) has dozens more numbers (opt-out-rate
-pauses, interruption limits, canary sizes). They're all `table-addition`. Bring one in only when you need it,
-tag it, and get it confirmed or treat it as a watch number, not a gate.
+The v3 round table proposed dozens more numbers (opt-out-rate pauses, interruption limits, canary sizes). They're
+all `table-addition`. Bring one in only when you need it, tag it, and get it confirmed or treat it as a watch
+number, not a gate.

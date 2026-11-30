@@ -1,77 +1,28 @@
 {
-  "_about": "Machine-readable gate manifest. Save as tools/gates.json. The tool registry (tools/registry.md) explains each capability in prose; this file lists the exact tool names per MCP server and tier so that scripts/check-tool-gates.mjs can lint .codex/config.toml and .claude/settings.json, and tools/hooks/voice-guard.mjs can block calls at runtime. The voice entry is set up for Retell (the hosted MCP server). For another vendor, list its tools first (Codex /mcp, Claude Code /mcp), copy them exactly into R0-R3, and drop the invoke block. Fail closed: a tool you are unsure about goes in the higher tier. Servers not listed here are blocked by voice-guard and flagged RED by the linter, so a renamed server can't slip through. Once the owner zone exists, this file must be owner-signed (owner/sign.sh tools/gates.json) or voice-guard blocks every MCP tool.",
+  "_about": "Tool gate manifest. Save as tools/gates.json. Per MCP server, the exact tool names by risk tier: R0 read, R1 drafts and reversible writes, R2 sends or publishes (reaches people), R3 dials or pays (reaches people or money). Every R2/R3 tool must be denied in each agent config: Claude Code permissions.deny, Codex per-server disabled_tools. scripts/check-tool-gates.mjs checks exactly that. Server names are as the agent sees them: claude.ai connectors appear in Claude Code as claude_ai_<Name>; a server you configure yourself uses the name you gave it (gmail, twenty below). Add every publish or payment tool you connect (a site publish, a payment or checkout tool) under R2/R3 here, then deny it. When unsure of a tier, pick the higher one.",
   "servers": {
     "retell": {
-      "_note": "Retell's hosted MCP server (https://mcp.retellai.com) exposes three tools, not one per action: list_api_endpoints, get_api_endpoint_schema, and invoke_api_endpoint, which can call ANY Retell API endpoint the key allows, including placing calls, publishing agents and buying numbers. So tool names can't separate reading from dialing. The real gate is the API key: agent sessions use a Retell key with 'Restrict permissions' on and Call = No Access (Retell then refuses every phone, batch and web call). voice-guard adds a second check by reading which endpoint invoke_api_endpoint is asked to call and allowing only these patterns. Check the real endpoint names once with list_api_endpoints and adjust. [UNVERIFIED: the exact argument name invoke_api_endpoint uses for the endpoint; voice-guard looks in name_fields and blocks if it finds none.]",
-      "R0": [
-        "list_api_endpoints",
-        "get_api_endpoint_schema"
-      ],
-      "R1": [],
+      "_note": "Retell's hosted MCP server has three tools: list_api_endpoints, get_api_endpoint_schema and invoke_api_endpoint, which can call ANY endpoint the key allows (calls, batch calls, publishing, buying numbers). Tool names can't separate reading from dialing, so the gate is the key: agent sessions use a Retell key with 'Restrict permissions' on and Call = No Access, and Retell refuses every phone, batch and web call made with it. Nothing to deny here by name.",
+      "R0": ["list_api_endpoints", "get_api_endpoint_schema"],
       "R2": [],
-      "R3": [],
-      "invoke": {
-        "tool": "invoke_api_endpoint",
-        "name_fields": [
-          "endpoint",
-          "endpoint_name",
-          "endpointName",
-          "name",
-          "operation",
-          "operation_id",
-          "operationId",
-          "method"
-        ],
-        "allow_patterns": [
-          "^(get|list)[A-Za-z0-9]*$"
-        ],
-        "test_call_patterns": [
-          "^createPhoneCall$"
-        ]
-      },
-      "test_server_name": "retell_test",
-      "test_call_tool": "invoke_api_endpoint"
-    },
-    "email": {
-      "R0": [
-        "search_threads"
-      ],
-      "R1": [
-        "create_draft",
-        "update_draft"
-      ],
-      "R2": [
-        "send_message"
-      ],
       "R3": []
+    },
+    "claude_ai_Gmail": {
+      "R0": ["search_threads", "get_thread", "get_message", "list_drafts", "get_draft"],
+      "R1": ["create_draft", "update_draft"],
+      "R2": ["send_message", "reply", "forward"]
+    },
+    "gmail": {
+      "R1": ["create_draft", "update_draft"],
+      "R2": ["send_message", "reply", "forward"]
+    },
+    "claude_ai_Twenty": {
+      "R1": ["draft_email", "save_campaign"],
+      "R2": ["send_email", "send_campaign", "send_campaign_test"]
+    },
+    "twenty": {
+      "R1": ["draft_email", "save_campaign"],
+      "R2": ["send_email", "send_campaign", "send_campaign_test"]
     }
-  },
-  "_ungated_note": "MCP servers the owner has decided can't reach people or money (e.g. a docs search). Each needs a reason. Anything else that isn't under servers is blocked.",
-  "ungated_servers": [],
-  "_shell_note": "Regular expressions (case-insensitive) matched against every shell command an agent runs: the owner's tools and zone, writes to owner-only files, force pushes. They're a tripwire, not the control: owner signatures and the sandbox are. A determined agent can evade a regex; it can't forge a signature or write outside a sandbox.",
-  "shell_block_patterns": [
-    "dispatch-batch|approve-batch|owner/(init|sign)\\.sh|\\bdispatch-",
-    "\\.config/agent-team-kit",
-    "(>|\\btee\\b|\\bcp\\b|\\bmv\\b|\\brm\\b|\\bln\\b|\\bsed\\s+-i|\\bperl\\s+-[a-z]*i|\\btruncate\\b|\\bdd\\b|\\binstall\\b|writeFile|open\\().*(voice/(approvals|counsel)|voice/(voice-config\\.json|launch-gates\\.json|pilot-design\\.md|test-numbers\\.txt)|tools/gates\\.json|\\.sig\\b)",
-    "git\\s+push\\s+(.*\\s)?(-f|--force|--force-with-lease|\\+\\S+)(\\s|$)",
-    "git\\s+add\\s+(\\.|-A|--all)(\\s|$)"
-  ],
-  "_credentials_note": "Environment variable names that hold the owner's DIALING credential. They must never appear in any agent session's MCP config (Codex env_vars/env, Claude .mcp.json env). Separating this key from agent sessions is what makes it impossible, not merely forbidden, for an agent to dial.",
-  "dial_credential_env": [
-    "RETELL_DIAL_API_KEY",
-    "VOICE_DIAL_API_KEY"
-  ],
-  "_owner_only_note": "Files only the owner writes. Claude Code denies Edit/Write on them; Codex has no per-path write deny, so there the control is that dispatch-batch.mjs checks their hashes and asks the owner to type the batch hash.",
-  "owner_only_paths": [
-    "voice/approvals/**",
-    "voice/counsel/**",
-    "voice/voice-config.json",
-    "voice/launch-gates.json",
-    "voice/pilot-design.md",
-    "voice/test-numbers.txt",
-    "tools/gates.json",
-    "**/*.sig"
-  ],
-  "_owner_zone_note": "The owner zone (default ~/.config/agent-team-kit/<repo>) holds the dispatcher, the adapter, the dialing key and the signing key. Agent sessions must not be able to read or write it.",
-  "owner_zone": "~/.config/agent-team-kit"
+  }
 }

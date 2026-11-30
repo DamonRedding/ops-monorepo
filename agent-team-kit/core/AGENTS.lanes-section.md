@@ -27,10 +27,11 @@ These hold in every lane and every session. Each one exists because breaking it 
 - **Truth files are written only by the Truth lane:** {{TRUTH_FILES}}. Other lanes read them as truth, so that
   every lane works from one version of what's true.
 - **No secrets in the repo**, in any form. Credentials live in environment variables or a secrets manager. The
-  owner's dialing key exists only in the owner's own shell, never in any agent session's environment.
-- **Owner-only files stay owner-only:** {{OWNER_ONLY_FILES}} (e.g. `voice/voice-config.json`, `voice/approvals/`).
+  dialing key exists only in {{OWNER}}'s password manager and reaches only the dispatch command, never any agent
+  session's environment.
+- **Owner-only files stay owner-only:** {{OWNER_ONLY_FILES}} (e.g. `voice/voice-config.json`, `voice/launch-gates.json`).
   Agents propose changes as drafts under `audit/<lane>/to-owner/`.
-- **Simulated experts are never counsel.** Round-table seats are models arguing positions; their output never
+- **Simulated experts are never counsel.** Debate seats are models arguing positions; their output never
   fills a counsel review or confirms a threshold.
 - **Main changes only by PR with green CI.**
 - {{PROJECT_INVARIANT}} <!-- one line per domain rule, each with its reason -->
@@ -61,6 +62,6 @@ These hold in every lane and every session. Each one exists because breaking it 
 
 ### Skills
 Lane procedures are skills in `.agents/skills/`: `lane-resume`, `lane-checkpoint-audit`, `lane-debate`,
-`lane-roundtable`, `lane-handoff`, `issue-authoring`, `tool-audit`, `skill-install`, and the channel skills
+`lane-handoff`, `issue-authoring`, `tool-audit`, `skill-install`, and the channel skills
 (`outreach-staging`, `voice-call-staging`, `voice-agent-prompt`). Use the matching skill whenever a task fits
 its description.

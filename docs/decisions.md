@@ -196,3 +196,34 @@ else listed is the maintainer's record, not the friend's tool.
 machine-checkable route list.
 
 **Reopen if:** AI Studio's output keeps drifting from the brief's endpoints (then add the contract back).
+
+---
+
+## REPO-011 — AI Studio findings and repo shape
+
+**Status:** final
+
+**Decision:** The app lives in the `app/` subfolder. Link AI Studio while the repo's default branch is
+`ai-studio`, then set the default back to `main`. `main` is protected (PR plus CI); `ai-studio` is not protected.
+Changes go from `ai-studio` to `main` only by PR with green CI. `AGENTS.md` is AI Studio's instruction channel;
+the system-instructions text is no longer needed. The protected-paths check and CODEOWNERS stay cut.
+
+**Why:** the Lead tested AI Studio live on 2026-11-29 (`docs/ai-studio/research-2026-11.md`, Tested verdicts).
+Subfolder import works and preserves every file. Sync targets the default branch at link time, there is no PR
+flow or branch picker, and protection on the target blocks the push. AI Studio's agent reads and obeys AGENTS.md.
+Sync resolves conflicts by keeping one whole file, so it can replace files outside `app/` on `ai-studio`. It
+cannot bypass `main`'s PR and CI, so a paths check adds nothing that the PR review does not already give.
+
+**Dissent:** safety-keeper (asked directly, 2026-11-29) did not object and agreed to keep protected-paths and
+CODEOWNERS cut, on one condition, adopted here: the two people-safety pieces must live outside the repo, where a
+whole-file sync can't reach them. (1) The send/dial/publish/pay deny rules go in user-level agent settings, not
+the repo's `.claude/settings.json`. (2) The owner's dialer, with its "DNC only grows" check, runs from the owner
+folder outside the repo. Otherwise a large `ai-studio` sync PR could drop either one while CI stays green.
+Lead's ruling: (1) accepted. The deny rules live in user-level agent settings (`~/.claude/settings.json` and
+`~/.codex/config.toml`). The kit ships them as examples only, so a sync can't remove them. (2) Partly accepted.
+The dialer stays in the repo at `agent-team-kit/owner/`, because a sync can't reach `main` without a PR. Its
+append-only DNC copy (`~/.voice-dialer/`) and its key (env only) already live outside the repo. The owner runs it
+from an up-to-date `main` and checks `git log -1 -- agent-team-kit/owner` before each dispatch.
+
+**Reopen if:** AI Studio adds a branch picker or a PR flow, it starts editing files outside `app/`, a deny rule
+is found only in repo settings, or an `ai-studio` PR touches `agent-team-kit/owner`.

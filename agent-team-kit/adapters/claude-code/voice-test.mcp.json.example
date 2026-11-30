@@ -1,5 +1,5 @@
 {
-  "$comment": "Save as .claude/voice-test.mcp.json; load only in the test-call session (--mcp-config). Uses the separate test key (Call = Edit). voice-guard allows only createPhoneCall to numbers in voice/test-numbers.txt.",
+  "$comment": "Save as .claude/voice-test.mcp.json; load only in the test-call session (--mcp-config). Uses the separate test key (Call = Edit). Every call asks you first (voice-test.settings.json); approve only numbers in voice/test-numbers.txt.",
   "mcpServers": {
     "retell_test": {
       "type": "http",

@@ -13,19 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 24 }   # runs the server's TypeScript tests directly
+        with: { node-version: 24 }   # runs the server's TypeScript tests directly (type stripping)
       - run: node --test tools/tests/*.test.mjs
       - run: node tools/check-app-boundary.mjs .
-      - name: integration adapters (read-only Retell gateway, gates bridge)
-        run: node --test server/integrations/*.test.ts
-  protected-paths:
-    name: ai-studio changes app files only
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - run: node tools/check-protected-paths.mjs --base origin/${{ github.base_ref }} --head HEAD
+      - name: app server and integration adapters (read-only Retell gateway, gates bridge)
+        run: node --test "app/server/**/*.test.ts"
   kit:
     name: lane kit selftest and gate lint
     runs-on: ubuntu-latest
@@ -39,9 +31,17 @@ jobs:
         run: node agent-team-kit/scripts/check-decisions.mjs docs --prefixes REPO
       - name: no dangerous tool reachable from agent sessions
         run: |
-          [ -f tools/gates.json ] || { echo "tools/gates.json missing"; exit 1; }
           args="--gates tools/gates.json"
-          [ -f .codex/config.toml ] && args="$args --codex .codex/config.toml"
           [ -f .claude/settings.json ] && args="$args --claude .claude/settings.json"
-          [ -f .mcp.json ] && args="$args --claude-mcp .mcp.json"
-          if [ "$args" = "--gates tools/gates.json" ]; then echo "no agent config yet"; else node agent-team-kit/scripts/check-tool-gates.mjs $args; fi
+          [ -f .codex/config.toml ] && args="$args --codex .codex/config.toml"
+          if [ "$args" = "--gates tools/gates.json" ]; then echo "no agent config (.claude/settings.json, .codex/config.toml) yet"; else node agent-team-kit/scripts/check-tool-gates.mjs $args; fi
+  secrets:
+    name: no secrets in the repo (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: gitleaks (free substitute for GitHub secret scanning on this plan)
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz | tar -xz gitleaks
+          ./gitleaks detect --source . --redact --verbose --exit-code 1

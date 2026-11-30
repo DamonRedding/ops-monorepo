@@ -1,8 +1,8 @@
 # Standing-approval dialer: specification only — DISABLED
 
 **Status: not built, not enabled. No code for this ships in the kit.** Enabling it would replace v2's
-per-batch owner approval with a standing approval, which weakens a v2 safety gate. That is the owner's decision
-(see merge/decisions.md MERGE-008), taken with counsel, and not something any lane may start.
+per-batch owner approval with a standing approval, which weakens a v2 safety gate. That is the owner's decision,
+taken with counsel, and not something any lane may start.
 
 ## Why it exists at all
 Speed-to-lead: calling a form lead within minutes, which per-batch approval can't do. The simulated round
@@ -13,7 +13,7 @@ scheduled micro-batches through `dispatch-batch.mjs`, plus a human call from the
 - Runs outside every agent session (a deployed service), and is the only holder of the dialing credential.
 - Imports `check-call-batch.mjs`'s `checkBatch` and the dispatcher's per-row checks; reimplements nothing;
   fails closed on any error.
-- A standing approval signed by the owner scopes: campaign, purposes, script hashes, agent-config hash,
+- A standing approval from the owner scopes: campaign, purposes, script hashes, agent-config hash,
   `voice-config.json` hash, state allowlist, daily dial cap, daily spend cap; it expires within 7 days.
 - Every launch gate READY, with counsel's written review covering the dialer's own scope.
 - Kill switch checked before every dial; a kill-switch test recorded within the last 24 hours.

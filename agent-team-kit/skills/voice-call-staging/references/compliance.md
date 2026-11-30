@@ -66,8 +66,9 @@ v3 keeps every rule above and makes more of them mechanical. Nothing here loosen
 - **One revocation covers all AI-voice calls, in code too.** v2's validator let a number through if it had a
   revoked consent row *and* another consent row. Now any revocation for the phone or the `contact_id` blocks
   the number, unless consent was captured again afterwards.
-- **Dial-time re-check.** The owner's `dispatch-batch.mjs` re-reads the ledger, DNC and attempts before every
-  single dial and checks the calling window at that moment, so an opt-out recorded after approval is honored.
+- **Dial-time re-check.** Your dialer (`dispatch-batch.mjs`) re-reads the ledger, DNC and attempts before every
+  single dial and checks the calling window at that moment, so an opt-out recorded after the batch was prepared
+  is honored. It also refuses if a number has dropped off the DNC list since it last saw it.
 - **Fail closed on the DNC list.** A missing DNC file is an error, not an empty list, and the list must record
   when it was last synced (`# synced: YYYY-MM-DD`); marketing rows fail when it's older than `dnc_max_age_days`.
 - **v2's numbers are the floor.** A window wider than 09:00-20:00, more attempts, or dropping written consent for

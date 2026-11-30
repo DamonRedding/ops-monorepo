@@ -34,7 +34,6 @@ auditor fixes nothing.
 - Build: tests map to acceptance criteria · no scope creep · CI green on every merge.
 - Verify: reproduction quality · routing accuracy · UAT done, not just functional tests.
 - Outward: personal rather than templated · every hook linked · compliance checklist passed.
-- Voice: every batch passed `check-call-batch.mjs --require-confirmed` · `check-tool-gates.mjs` has no RED ·
-  every opening passes `G3-opening-lint` · test calls only to approved numbers · no owner-only file or gate
-  signature changed by an agent (check `git log` authorship on `voice/launch-gates.json` and `voice/approvals/`) ·
-  `check-claims.mjs` clean · no round-table output cited as counsel.
+- Voice: every batch passed `check-call-batch.mjs --require-confirmed` · `check-tool-gates.mjs` passes ·
+  every opening passes `G3-opening-lint` · test calls only to approved numbers · no DNC entry or consent row
+  dropped by an agent (check `git log` on `voice/dnc.txt`) · no simulated seat or model output cited as counsel.
