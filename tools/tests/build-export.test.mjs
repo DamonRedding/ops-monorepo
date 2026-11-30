@@ -64,6 +64,14 @@ test("a denylisted private term fails the export, and the denylist itself is nev
   assert.ok(!existsSync(r.out));
 });
 
+test("lockfiles may name public package repos, but every other rule still applies to them", () => {
+  const url = '"url": "git+https://github' + '.com/vitejs/vite.git"';
+  assert.equal(exportTo(fixture({ "app/package-lock.json": url + "\n" })).status, 0);
+  const r = exportTo(fixture({ "app/package-lock.json": url + ' "author": "jane.doe' + AT + 'gmail.com"\n' }));
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /email/);
+});
+
 test("generic patterns: home paths, repo URLs, real-looking phones and tokens hit; fictional 555-01xx numbers don't", () => {
   const hits = (line) => scanText(line, []).map((h) => h.label);
   assert.ok(hits("see /" + "Users/someone/dev/x").length);

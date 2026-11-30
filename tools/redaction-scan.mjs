@@ -38,6 +38,8 @@ export function loadDenylist(path) {
     .map((l) => (l.startsWith("i:") ? new RegExp(l.slice(2), "i") : new RegExp(l)));
 }
 
+const LOCKFILE = /(^|\/)(package-lock\.json|bun\.lockb?|yarn\.lock|pnpm-lock\.yaml)$/;
+
 /** Hits in one line of text: [{ label, match }]. `deny` is a list of RegExps (private terms). */
 export function scanText(line, deny) {
   if (ALLOW.some((a) => a.test(line))) return [];
@@ -63,7 +65,11 @@ export function scanDir(dir, deny) {
       const buf = readFileSync(f);
       if (buf.includes(0)) continue; // binary
       buf.toString("utf8").split("\n").forEach((line, i) => {
-        for (const h of scanText(line, deny)) hits.push({ where: `${rel}:${i + 1}`, ...h });
+        for (const h of scanText(line, deny)) {
+          // Lockfiles list public npm packages' source repos; that's package metadata, not a private repo link.
+          if (LOCKFILE.test(rel) && h.label === "GitHub repo URL") continue;
+          hits.push({ where: `${rel}:${i + 1}`, ...h });
+        }
       });
     }
   })(dir);
