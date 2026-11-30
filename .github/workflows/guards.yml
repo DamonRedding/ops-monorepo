@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: agent-team-kit/scripts/selftest.sh --quick
+      - run: bash agent-team-kit/scripts/selftest.sh --quick   # via bash: AI Studio's sync drops exec bits
       - name: decisions have dissent and reopen conditions
         run: node agent-team-kit/scripts/check-decisions.mjs docs --prefixes REPO
       - name: no dangerous tool reachable from agent sessions
