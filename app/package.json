@@ -8,6 +8,7 @@
     "dev": "tsx server/index.ts",
     "build": "vite build",
     "start": "NODE_ENV=production tsx server/index.ts",
+    "typecheck": "tsc --noEmit",
     "test": "node --test \"server/**/*.test.ts\""
   },
   "dependencies": {

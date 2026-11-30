@@ -2,17 +2,20 @@
 // re-implements a rule, never writes an owner-only file, and has no dispatch or approval function.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, cpSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, cpSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createGatesBridge } from "./index.ts";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
+// app/ can run alone (AI Studio); then the kit isn't beside it and only the tests of the kit's own verdicts skip.
+const KIT = existsSync(join(REPO, "agent-team-kit"));
+const needsKit = { skip: KIT ? false : "agent-team-kit/ is not beside app/ (app running alone)" };
 
 function project() {
   const root = mkdtempSync(join(tmpdir(), "gates-bridge-"));
-  cpSync(join(REPO, "agent-team-kit"), join(root, "agent-team-kit"), { recursive: true, filter: (s) => !s.includes("/tests/.tmp") });
+  if (KIT) cpSync(join(REPO, "agent-team-kit"), join(root, "agent-team-kit"), { recursive: true, filter: (s) => !s.includes("/tests/.tmp") });
   const v = (rel: string, t: string) => { mkdirSync(dirname(join(root, rel)), { recursive: true }); writeFileSync(join(root, rel), t); };
   v("voice/launch-gates.json", JSON.stringify({ gates: [{ id: "G2-validator", stage: 2, title: "validator run on the batch", kind: "attest", evidence: "voice/evidence/v.md", status: "pass", signed_by: "Sam Example", signed_at: "2026-11-01" },{ id: "G2-kill-switch", stage: 2, title: "kill switch tested", kind: "attest", evidence: "voice/evidence/k.md", status: "pending" }] }));
   v("voice/voice-config.json", JSON.stringify({ allowed_purposes: ["p"], approved_scripts: ["S"] }));
@@ -29,7 +32,7 @@ test("the bridge exposes read/check functions only", () => {
   assert.ok(!("dispatch" in b) && !("approve" in b) && !("sign" in b));
 });
 
-test("launchGates returns the kit checker's verdict per gate", async () => {
+test("launchGates returns the kit checker's verdict per gate", needsKit, async () => {
   const out = await createGatesBridge({ root: project() }).launchGates();
   assert.equal(out.ready, false);
   const byId = Object.fromEntries(out.results.map((r: { id: string; pass: boolean }) => [r.id, r.pass]));
@@ -37,7 +40,7 @@ test("launchGates returns the kit checker's verdict per gate", async () => {
   assert.equal(byId["G2-kill-switch"], false);
 });
 
-test("auditCalls runs the kit's audit and returns findings, read-only", async () => {
+test("auditCalls runs the kit's audit and returns findings, read-only", needsKit, async () => {
   const out = await createGatesBridge({ root: project() }).auditCalls();
   assert.equal(out.red, 0);
 });
