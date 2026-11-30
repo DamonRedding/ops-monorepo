@@ -1,0 +1,198 @@
+# Decisions: re-scoping to the goal (drift audit, 2026-11-29)
+
+> Goal: a merged, repeatable agent-lane kit plus its voice-agent workflow, in one private GitHub repo that connects
+> to Google AI Studio for the GUI and integrations, then exported cleanly for the friend's project.
+> Design stance: the user trusts their agents. Keep only safeguards that protect real people and money (dialing,
+> sending, publishing, payments); drop what exists mainly to contain the agents.
+> Method: an agent-team audit (teammates scope-cutter, safety-keeper, adopter) that argued each item by message
+> until they agreed; inventory in `audit/drift/inventory.md`. Test for keeping a safeguard: would an honest agent
+> making an ordinary mistake otherwise call a real person or move money without the owner?
+
+---
+
+## REPO-001 — The podman VM and every "contain the app" measure are cut
+
+**Status:** final
+
+**Decision:** Cut the podman VM use (stopped; the VM itself is the owner's and was left in place), and every item
+from the AI Studio round table that exists to contain generated code: the local container sandbox, the local
+token/host guard, harness-from-main, image-from-main, the `pull_request_target` allowlist, and the wording lint.
+PII redaction is parked (REPO-009).
+
+**Why:** the VM was started only for the round table's container sandbox, which came from its simulated security
+seat assuming hostile generated code. It came neither from the friend's needs nor from anything the goal names.
+The adopter checked whether it leaked in from the owner's reserved-VM setup: the VM predates this work and the
+friend's project needs nothing like it. The scoped Retell key (Call = No Access) already makes it impossible for
+the app to dial, sandbox or not.
+
+**Dissent:** none. All three teammates cut it independently.
+
+**Reopen if:** the app is ever given a key that can dial, send, publish or pay.
+
+---
+
+## REPO-002 — Signatures and the hidden owner zone are cut; three small people-protecting pieces stay
+
+**Status:** final
+
+**Decision:** Cut the ssh signatures, `approve-batch` signing, hash binding, `allowed_signers`, and the hidden,
+linted owner zone (kit MERGE-018). Keep: (a) the dialer's dial-time re-check, kill switch, idempotency and
+reserve-before-dial (unchanged); (b) an unsigned check that the DNC list only grows and consent rows don't
+change since the batch was prepared: the dialer unions the live DNC into an append-only copy kept outside the repo
+and refuses if any number from it is missing; (c) a typed y/N confirmation at dispatch.
+
+**Why:** signatures stop agents forging paperwork, which is containment. But (b) protects a real person from an
+honest mistake: an agent that regenerates `dnc.txt` can drop someone who said stop, and the live-file re-check would
+then pass the call ($500-1,500 per call). It's about 15 lines and needs no keys.
+
+**Dissent:** scope-cutter first argued to cut everything here and moved only on (b) after safety-keeper's scenario.
+
+**Reopen if:** a second person (or an agent the owner doesn't trust) gets write access to the repo.
+
+---
+
+## REPO-003 — The dialing key is never on disk in the repo, and preferably not on disk at all
+
+**Status:** final
+
+**Decision:** The Retell key that can place calls (Call = Edit) is injected at dispatch (an env var for that one
+command, e.g. from a password manager with `op run`), or the owner dials from Retell's own batch UI. Never in the
+repo, never exported in a shell profile, never in AI Studio or the app.
+
+**Why:** the repo syncs to GitHub and AI Studio, and a key file under the user's account is readable by anything
+running as the user. The adopter's "no key on disk" replaced scope-cutter's "plain owner folder".
+
+**Dissent:** scope-cutter preferred a plain folder outside the repo for convenience; conceded.
+
+**Reopen if:** the owner's password manager can't inject env vars, or Retell offers per-batch tokens.
+
+---
+
+## REPO-004 — The scoped Retell key is the main anti-dial control; the hook becomes permission deny rules
+
+**Status:** final
+
+**Decision:** Keep the Retell key for agent sessions and the app with Call = No Access. Replace the `voice-guard`
+hook (endpoint allow-list, shell patterns, unlisted-server blocking, test-number checks) with built-in permission
+deny rules, about ten lines per tool: Retell create-call, Gmail send/reply/forward, Twenty send_email/send_campaign,
+and any publish or payment tool. In Codex: per-server `disabled_tools` in `.codex/config.toml` (confirmed in the
+Codex source, `codex-rs/config/src/mcp_types.rs`). Cut the linter rules that police agents (strict sandbox, owner
+zone hidden, Codex network off, unlisted-server RED); network-off would break a Codex user on day one.
+
+**Why:** key scope covers dialing but not sending, and Gmail and Twenty send tools are really loaded in these
+sessions, so an honest agent could send instead of draft. Deny rules are what each tool already provides.
+
+**Dissent:** none after the exchange; safety-keeper's case for the send deny rules was accepted by both others.
+
+**Reopen if:** a send, publish or pay tool appears that the deny lists don't name.
+
+---
+
+## REPO-005 — The voice workflow keeps its people-protecting core; the rest is parked
+
+**Status:** final
+
+**Decision:** Keep the batch validator (consent covering AI voice, DNC, callee-local window, attempt limits, v2's
+floor, revocation rules, consent provenance) and the AI-disclosure opening lint. Trim the launch gates to the ones
+about consent, disclosure and opt-out. Keep the post-call audit script (`audit-calls.mjs`) without a launch gate.
+Cut the Retell parity check. Park the pilot design, holdout and claims guard.
+
+**Why:** these prevent calling someone without consent, after they opted out, at night, or too often (TCPA). The
+audit is kept, against the majority, because for a batch launched in Retell's dashboard it is the only check that
+anything went wrong, and it already exists and is tested.
+
+**Dissent:** scope-cutter and safety-keeper would park the audit (it detects after the fact; it doesn't prevent).
+
+**Reopen if:** the owner never runs the audit in the first month (then park it), or launches dashboard batches
+weekly (then make it a scheduled check).
+
+---
+
+## REPO-006 — Test and proof machinery is trimmed to what protects people
+
+**Status:** final
+
+**Decision:** Keep the validator and dialer tests and a short selftest. Park (out of the export) the 55-mutation
+check, the stub-MCP end-to-end test and the Codex end-to-end steps.
+
+**Why:** "gates shown to work" was met; continuing to grow proof machinery was drift. The kept tests guard the
+code that stands between an agent's mistake and a real call.
+
+Dissent solicited from safety-keeper; here is why it did not hold: it kept only tests for the code that protects
+people, which is exactly the set kept here.
+
+**Reopen if:** a kept test is found passing while the gate it guards is broken.
+
+---
+
+## REPO-007 — The round-table runner is parked, not exported
+
+**Status:** final
+
+**Decision:** Move `roundtable.mjs`, the `lane-roundtable` skill and the Claude Workflow version out of the exported
+kit into maintainer-only parking. Cut the reference blueprint, source catalog and fidelity audit from the export.
+
+**Why:** the goal doesn't name a heavyweight debate mode, and the friend won't use it in his first month; the
+kit's `lane-debate` skill covers ordinary disputes. Parked rather than deleted because it is the maintainer's
+working tool. The blueprint material was merge input and its job is done.
+
+**Dissent:** all three teammates said cut outright; parked by the lead because deleting it gains nothing and the
+maintainer uses it.
+
+**Reopen if:** the friend asks for multi-party debate, or the maintainer stops using it.
+
+---
+
+## REPO-008 — App guards slimmed to two rules; protected-paths and CODEOWNERS cut
+
+**Status:** final
+
+**Decision:** The app boundary check keeps two rules: no keys in browser code, and no dial/send/publish/pay code
+paths. Cut the `tel:`, exec, kit-import, public-bind and Retell-only-via-adapter rules, the protected-paths check
+(main-by-PR covers it) and CODEOWNERS (one owner). Keep branch protection on `main`, the `ai-studio` branch,
+gitleaks and the slimmed selftest in CI. Keep the read-only Retell gateway and the gates bridge as AI Studio's
+building blocks, minus the bridge's kill-switch write.
+
+**Why:** a leaked key lets someone else dial or spend, and a send/pay code path reaches people or money; the other
+rules police the app's code style rather than protecting anyone.
+
+**Dissent:** the adopter wanted about five rules and parked the gates bridge; conceded on the rules, outvoted on the bridge.
+
+**Reopen if:** the app is given any credential beyond the read-scoped key.
+
+---
+
+## REPO-009 — PII redaction is parked behind a trigger
+
+**Status:** final
+
+**Decision:** No redaction machinery now. The first time transcripts or consent rows could reach the app or AI
+Studio, add "fixture or synthetic data only" to the system instructions and the brief, and revisit.
+
+**Why:** today the app sees no personal data (it's git-ignored and local); building redaction for data the app
+doesn't have is ceremony.
+
+Dissent solicited from safety-keeper; here is why it did not hold: it named the trigger itself (the first time
+real data could reach the app), which is what this parks behind.
+
+**Reopen if:** any real phone number, transcript or consent row can reach the app, its logs, or Gemini.
+
+---
+
+## REPO-010 — Docs: keep what AI Studio and the owner use; the export carries none of the owner's
+
+**Status:** final
+
+**Decision:** Build a short AI Studio brief, the system-instructions text, and a one-page runbook (dispatch, kill
+switch, export). Park the API contract. Keep the AI Studio research, AGENTS.md and the owner checklist in the repo,
+out of the export. Cut the skills log. The export excludes: CODEOWNERS and the repo name, `maintainer/`,
+`audit/roundtables/`, `docs/OWNER-CHECKLIST.md`, `merge/`, `reference/`, and "owner's dialer" wording (it becomes
+"your dialer").
+
+**Why:** the brief and system instructions are how AI Studio gets its rules (it reads no repo files); everything
+else listed is the maintainer's record, not the friend's tool.
+
+**Dissent:** scope-cutter wanted to keep the API contract; conceded that without it AI Studio loses only a
+machine-checkable route list.
+
+**Reopen if:** AI Studio's output keeps drifting from the brief's endpoints (then add the contract back).
