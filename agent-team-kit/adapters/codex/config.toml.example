@@ -1,5 +1,5 @@
-# Project-scoped Codex config → save as .codex/config.toml (Codex reads it only in trusted projects).
-# Check it:  node agent-team-kit/scripts/check-tool-gates.mjs --gates tools/gates.json --codex .codex/config.toml
+# User-level Codex config → copy into ~/.codex/config.toml (user level), not into the repo.
+# Check it:  node agent-team-kit/scripts/check-tool-gates.mjs --gates tools/gates.json --codex ~/.codex/config.toml
 # Never put secrets here. Use *_env_var keys and set the variables in your shell or a secrets manager.
 
 approval_policy = "on-request"     # never "never": that auto-approves MCP prompts
@@ -9,7 +9,8 @@ max_concurrent_threads_per_session = 4
 
 # ── Send tools are off: agents draft, you send ─────────────────────────────────────────────
 # disabled_tools removes a tool from the server (codex-rs/config/src/mcp_types.rs). Every R2/R3 tool in
-# tools/gates.json for a server you configure must be listed here. Uncomment and point these at your servers.
+# tools/gates.json for a server you configure must be listed here, and every server here must be listed in
+# tools/gates.json (or check-tool-gates fails). Uncomment and point these at your servers.
 # [mcp_servers.gmail]
 # url = "https://gmail.example.com/mcp"
 # bearer_token_env_var = "GMAIL_MCP_TOKEN"
@@ -30,13 +31,11 @@ max_concurrent_threads_per_session = 4
 # With Call = No Access, Retell itself refuses every phone, batch and web call made with this key.
 [mcp_servers.retell]
 url = "https://mcp.retellai.com"
-bearer_token_env_var = "RETELL_AGENT_API_KEY"     # the scoped, no-calls key. Never your dialing key.
+bearer_token_env_var = "RETELL_READ_KEY"          # the scoped, no-calls key. Never RETELL_DIAL_KEY (the checker fails on it).
 default_tools_approval_mode = "prompt"
 [mcp_servers.retell.tools.list_api_endpoints]
 approval_mode = "approve"                         # R0: lists endpoint names
 [mcp_servers.retell.tools.get_api_endpoint_schema]
 approval_mode = "approve"                         # R0: reads one endpoint's schema
 
-# The test-call server is NOT defined here. It lives only in $CODEX_HOME/voice-test.config.toml under a
-# different name (retell_test), and you start that session with `codex --profile voice-test`.
-# Why: this project file outranks the profile, so anything defined here applies to every session.
+# Agents place no calls, test calls included. You place test calls yourself from Retell's dashboard.

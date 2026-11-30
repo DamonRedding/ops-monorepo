@@ -1,8 +1,11 @@
-# Thresholds and their provenance
+# Thresholds and their sources
 
-Every number and policy choice the validator enforces lives in `voice/voice-config.json`, and each one carries
-a `provenance` entry saying where it came from. Neither kit v2's numbers nor the round table's are evidenced
-for your use case. The point of the tag is that nobody, human or agent, can mistake a guess for a rule.
+Each policy value, its floor, its default and what it causes is in `agent-team-kit/policies/POLICIES.md`. This
+file explains only one thing: how the tools treat the source of each value.
+
+## The source of each value
+Every value in `voice/voice-config.json` has a `provenance` entry. The entry says where the value came from, so
+that nobody, human or agent, mistakes a guess for a rule.
 
 ```json
 "provenance": {
@@ -11,32 +14,27 @@ for your use case. The point of the tag is that nobody, human or agent, can mist
 }
 ```
 
-## The four tags
 | `source` | Means | Counts as confirmed? |
 |---|---|---|
-| `law` | A pointer to the statute or rule the value comes from, e.g. 47 CFR 64.1200(c)(1). An agent can write this on anything, so it proves nothing by itself. | No |
-| `counsel-confirmed` | Licensed counsel confirmed this value for your scope; `ref` names the written confirmation. | **Yes** (with a `ref`) |
-| `pilot-default` | A kit house value (v2's 09:00-20:00, 1 per 24h, 3 per 30 days; v3's 31-day DNC sync age). Deliberately conservative. | No |
-| `table-addition` | A number the simulated round table invented, with no evidence behind it. | No |
+| `counsel-confirmed` | A licensed lawyer confirmed this value for your calls in writing. `ref` names that confirmation | **Yes** (with a `ref`) |
+| `law` | A pointer to a statute or rule. An agent can write this on anything, so it proves nothing by itself | No |
+| `pilot-default` | A conservative kit default | No |
+| `owner-set` | You changed this value with `setup.mjs`; a lawyer has not confirmed the new value yet | No |
+| `table-addition` | A number from a simulated round table, with no evidence behind it | No |
 
-## What the machine does with them
-1. **Staging** (`check-call-batch.mjs`): prints the provenance of every rule in force; a value looser than
-   v2's floor without `counsel-confirmed` is a config error (exit 2); nothing can widen the window past
-   08:00-21:00 callee-local.
-2. **Dispatch** (`dispatch-batch.mjs`): refuses until every rule in force is `counsel-confirmed` with a `ref`, and
-   (through the counsel-reviewed launch gates) refuses if counsel's review covered a different `voice-config.json`
-   (hash). So changing any rule means a fresh review.
-3. **Agents never edit `provenance`.** It's yours; the counsel-review hash catches an edit to the config.
+The owner does not need these tag names. For each value, the owner answers one question: has a lawyer confirmed
+this value in writing, and what is the reference?
 
-## Values in v3 and where they came from
-| Key | Default | Source |
-|---|---|---|
-| `window` | 09:00-20:00 callee-local | kit v2 (stricter than the federal 08:00-21:00 solicitation window; some states are narrower) |
-| `max_attempts_24h` / `max_attempts_30d` | 1 / 3 | kit v2 |
-| `written_consent_required_for` | `["marketing"]` | kit v2 reading of the TCPA |
-| `dnc_max_age_days` | 31 | v3 (a candidate rule for counsel: the telemarketing registry-access requirement; unverified) |
-| `dispatch.max_dials_per_run` | 25 | v3 pilot-default (an operational cap, not a legal one) |
+## What the tools do with the source
+1. **Staging** (`check-call-batch.mjs`) prints the source of every rule in force. A value looser than the floor
+   without `counsel-confirmed` is a config error (exit 2). Nothing can widen the calling window past 08:00-21:00
+   in the callee's local time.
+2. **Dispatch** (`dispatch-batch.mjs`) refuses until every rule in force is `counsel-confirmed` with a `ref`.
+3. **Any rule change voids the lawyer's review.** The counsel-review launch gate records a hash of
+   `voice-config.json`. If the file changes, dispatch refuses until the lawyer reviews it again.
+4. **Agents never edit `provenance`.** It belongs to the owner.
 
-The v3 round table proposed dozens more numbers (opt-out-rate pauses, interruption limits, canary sizes). They're
-all `table-addition`. Bring one in only when you need it, tag it, and get it confirmed or treat it as a watch
-number, not a gate.
+## Numbers that are not rules
+The v3 round table proposed many more numbers (opt-out-rate pauses, interruption limits, canary sizes). All are
+`table-addition`. Add one only when you need it. Tag it, and either get a lawyer to confirm it or treat it as a
+number to watch, not a gate.

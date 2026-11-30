@@ -71,7 +71,9 @@ export function GatesView({
               </div>
 
               <div className="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-600">
-                {gates.launch.missing.length > 0 ? (
+                {results.length === 0 ? (
+                  <span>No launch gates are set up yet, so calling is not ready.</span>
+                ) : gates.launch.missing.length > 0 ? (
                   <span>
                     Missing required gates:{" "}
                     <span className="font-mono text-slate-900">{gates.launch.missing.join(", ")}</span>

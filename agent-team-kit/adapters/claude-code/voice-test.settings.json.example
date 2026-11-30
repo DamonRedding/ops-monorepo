@@ -1,8 +1,0 @@
-{
-  "$comment": "Save as .claude/voice-test.settings.json. Used ONLY for a test-call session: claude --settings .claude/voice-test.settings.json --mcp-config .claude/voice-test.mcp.json. Settings merge and deny rules always win, so this file can't loosen .claude/settings.json; it puts the separately named retell_test server's invoke tool under ask, so you approve every test call. Approve only calls to numbers in voice/test-numbers.txt.",
-  "permissions": {
-    "ask": [
-      "mcp__retell_test__invoke_api_endpoint"
-    ]
-  }
-}

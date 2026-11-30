@@ -2,11 +2,11 @@
 
 Use this when AI voice agents call real people (or answer calls) for the project. The kit is set up for Retell AI
 (its hosted MCP server; see the `voice-call-staging` skill, "How Retell is gated"). Before the first launch,
-{{OWNER}} must have: a Retell account with a **scoped agent key** (Call = No Access) for this lane's sessions, a
-separate test key, and the dialing key only in their password manager (it reaches only the dispatch command, as
+{{OWNER}} must have: a Retell account with a **scoped read key** (`RETELL_READ_KEY`, Call = No Access) for this lane's sessions, and
+the dialing key only in their password manager (it reaches only the dispatch command, as
 `RETELL_DIAL_KEY`); the Retell MCP server configured as in `adapters/codex/config.toml.example`, and
-`node agent-team-kit/scripts/check-tool-gates.mjs` passing; a `voice-test` profile whose separately named
-`retell_test` server uses the test key, with per-call approval; `voice/test-numbers.txt`; and a consent source,
+`node agent-team-kit/scripts/check-tool-gates.mjs` passing; `voice/test-numbers.txt` (numbers the owner
+test-calls himself from Retell's dashboard); and a consent source,
 meaning the place where people actually agreed to be called (a form, a booking flow, a recorded verbal yes).
 
 ---
@@ -62,8 +62,8 @@ validated batches, and reviewed transcripts. What the calls learn goes back to {
 
 <delegation>
 Give transcript review to parallel subagents, one call each, using the checklist. Adversary review of every
-new script goes to a fresh `adversary` subagent. Test calls happen only in a separate session started with
-`codex --profile voice-test`, and a person approves each one.
+new script goes to a fresh `adversary` subagent. Agents place no calls, test calls included: the owner places
+test calls in Retell's dashboard, and agents review the transcripts.
 </delegation>
 
 <stop_rules>

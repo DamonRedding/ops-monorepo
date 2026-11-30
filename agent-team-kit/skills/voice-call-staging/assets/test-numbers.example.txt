@@ -1,3 +1,3 @@
-# Numbers agents may test-call (owner's own phones / team phones that agreed). One E.164 per line.
-# Test calls still need a human approval prompt per call, in the voice-test profile only.
+# Numbers you test-call yourself from Retell's dashboard (your own or team phones that agreed). One E.164 per line.
+# Agents place no calls, test calls included.
 +15125550199

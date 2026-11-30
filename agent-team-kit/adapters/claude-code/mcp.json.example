@@ -1,11 +1,11 @@
 {
-  "$comment": "Save as .mcp.json. The Retell key here is the scoped agent key (Call = No Access). Never your dialing key.",
+  "$comment": "Save as .mcp.json. The Retell key here is RETELL_READ_KEY, the scoped key (Call = No Access). Never RETELL_DIAL_KEY: check-tool-gates fails on any DIAL key name. Check this file too: --claude .mcp.json (every server here must be listed in tools/gates.json).",
   "mcpServers": {
     "retell": {
       "type": "http",
       "url": "https://mcp.retellai.com",
       "headers": {
-        "Authorization": "Bearer ${RETELL_AGENT_API_KEY}"
+        "Authorization": "Bearer ${RETELL_READ_KEY}"
       }
     }
   }

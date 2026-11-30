@@ -32,7 +32,6 @@ in the configs. Keep the two files in step.
 | Email: send | {{tool}} | — | **R2** | none (owner) | disabled | |
 | Voice: create/edit agent (unpublished) | {{tool}} | MCP/API | R1 | Voice | | |
 | Voice: publish agent | {{tool}} | | **R2** | none (owner) | disabled | |
-| Voice: test call to approved number | {{tool}} | | R2 (gated) | Voice, `voice-test` profile only | approval required | |
 | Voice: outbound call to a contact | {{tool}} | | **R3** | none (owner dispatches) | removed | |
 | Voice: read call logs / transcripts | {{tool}} | | R0 | Voice, Truth | | |
 | Browser automation / E2E | {{tool}} | | R0/R1 | Build, Verify, Edge | | |

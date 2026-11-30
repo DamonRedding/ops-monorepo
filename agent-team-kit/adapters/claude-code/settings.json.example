@@ -1,5 +1,5 @@
 {
-  "$comment": "Save as .claude/settings.json. permissions.deny beats allow and ask, and applies to subagents. It denies every tool in tools/gates.json that can send, publish, dial or pay, so agents draft and you send. Check it: node agent-team-kit/scripts/check-tool-gates.mjs --gates tools/gates.json --claude .claude/settings.json. Retell's invoke_api_endpoint can't be denied by name without losing reads; the scoped agent key (Call = No Access) is what stops calls. Add a deny line for any publish or payment tool you connect.",
+  "$comment": "Save as .claude/settings.json. permissions.deny beats allow and ask, and applies to subagents. It denies every tool in tools/gates.json that can send, publish, dial or pay, so agents draft and you send. Check it with your .mcp.json: node agent-team-kit/scripts/check-tool-gates.mjs --gates tools/gates.json --claude .claude/settings.json --claude .mcp.json. It fails on any server in .mcp.json that tools/gates.json doesn't list. Retell's invoke_api_endpoint can't be denied by name without losing reads; the scoped key RETELL_READ_KEY (Call = No Access) is what stops calls. Add a deny line for any publish or payment tool you connect.",
   "permissions": {
     "deny": [
       "mcp__claude_ai_Gmail__send_message",

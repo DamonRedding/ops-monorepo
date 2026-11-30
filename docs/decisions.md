@@ -248,3 +248,32 @@ Dissent solicited from gui-reviewer; here is why it did not hold: it first read 
 editing outside `app/`, then withdrew that after comparing against the merge base.
 
 **Reopen if:** AI Studio starts preserving file modes, or a lockfile is found carrying a private repo URL.
+
+---
+
+## REPO-013 — The end user sets his own policies; the gate checker fails closed again
+
+**Status:** final
+
+**Decision:** Designed for the friend's jobs (`audit/ux/jtbd.md`): reminders, call-backs to people who asked, safe
+changes, stop-and-see, and agents that prepare but never dial. (1) `agent-team-kit/policies/catalog.json` is the one
+source for every policy he controls (who, when, consent, content, approval): question, default, first/second/third
+-order consequences, who it protects, and the floor. `scripts/setup.mjs` walks it, shows the consequences at the
+point of choice, saves only after a review, and only tightens rules; loosening needs a lawyer's written confirmation
+and a hand edit. `POLICIES.md` is generated from the catalog, and tests fail if the catalog's floors drift from the
+validator's. (2) REPO-004 is reopened narrowly: `check-tool-gates.mjs` fails on any configured MCP server the gates
+file doesn't list, and on any dialing-credential name in agent config. (3) Agents place no calls, test calls
+included; the owner test-calls from Retell's dashboard. Exactly two key names remain: `RETELL_READ_KEY` and
+`RETELL_DIAL_KEY`. (4) One start path for a Codex user in the root README; deny rules live only in user-level files.
+
+**Why:** the first-time walk (`audit/ux/first-walk.md`) found the checker gave PASS for an unlisted Gmail server and
+for the real dialing key on an agent's server: REPO-004's own reopen trigger. It also found policies scattered across
+one JSON file with no consequences shown, and three answers to "where do the Codex rules go".
+
+Dissent solicited from safety-fixer and docs-simplifier; here is why it did not hold: safety-fixer proposed keeping
+agent test calls (a `retell_test` server and a third key, `RETELL_TEST_API_KEY`, gated by a per-call prompt);
+rejected because no job needs an agent to dial, and a key that can dial in agent config is what the checker now
+refuses. docs-simplifier first kept the profile as an "advanced" option; cut for the same reason.
+
+**Reopen if:** the second walk finds a policy he can't find or understand, the friend needs an agent to place test
+calls, or a send/dial tool reaches an agent while the checker passes.

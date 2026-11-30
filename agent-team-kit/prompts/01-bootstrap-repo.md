@@ -37,13 +37,12 @@ one PR that {{OWNER}} reviews and merges.
 5. **Tool registry:** create `tools/registry.md` from `core/tool-registry.template.md`, using the config's draft
    registry. Then run the `tool-audit` skill to confirm what's actually installed, and copy the **exact** tool
    names per tier into `tools/gates.json`.
-6. **Tool config:** Codex: `.codex/config.toml` from `adapters/codex/config.toml.example`, with every R2/R3 tool
-   in `disabled_tools` on its server; the custom agents in `.codex/agents/`. If Voice is in scope, put
-   `adapters/codex/voice-test.config.toml.example` in the PR description for the owner to save as
-   `~/.codex/voice-test.config.toml` (it lives outside the repo). Claude Code: `.claude/settings.json`,
-   `.mcp.json`, `.claude/voice-test.settings.json` and `.claude/voice-test.mcp.json` from
-   `adapters/claude-code/`. Leave tool names that aren't known yet as `[GAP]`. Then run
-   `node agent-team-kit/scripts/check-tool-gates.mjs --gates tools/gates.json --codex .codex/config.toml`
+6. **Tool config:** the deny rules live in the owner's user-level files, not in the repo. Put the contents of
+   `adapters/codex/config.toml.example` (every R2/R3 tool in `disabled_tools` on its server) in the PR
+   description for the owner to copy into `~/.codex/config.toml`; the custom agents go in `.codex/agents/`.
+   Claude Code: the same for `~/.claude/settings.json` and `.mcp.json` from `adapters/claude-code/`. Agents place
+   no test calls; the owner places them in Retell's dashboard. Leave tool names that aren't known yet as `[GAP]`. Then run
+   `node agent-team-kit/scripts/check-tool-gates.mjs --gates tools/gates.json --codex ~/.codex/config.toml`
    (and/or `--claude .claude/settings.json`): PASS.
 7. **Voice** (only if in scope): create `voice/` from `.agents/skills/voice-call-staging/assets/` (drop the
    `.example` suffix): a consent ledger with headers only; `dnc.txt` with a `# synced:` line for the owner to

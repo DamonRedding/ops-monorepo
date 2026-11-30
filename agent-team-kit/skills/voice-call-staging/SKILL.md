@@ -1,107 +1,126 @@
 ---
 name: voice-call-staging
-description: Prepare and check outbound AI voice calls placed through Retell AI (or another voice platform): the consent ledger, call scripts with a fixed opening, test calls to approved numbers, launch gates, batches validated by check-call-batch.mjs, and the post-call audit of what Retell actually dialed. Use whenever work involves an AI voice agent calling real people, call lists, Retell configuration, launch readiness or call outcomes. Agents never dial contacts; the owner dispatches.
+description: Prepare and check outbound AI voice calls placed through Retell AI (or another voice platform): the consent ledger, call scripts with a fixed opening, launch gates, batches validated by check-call-batch.mjs, and the post-call audit of what Retell actually dialed. Use whenever work involves an AI voice agent calling real people, call lists, Retell configuration, launch readiness or call outcomes. Agents never dial contacts; the owner dispatches.
 ---
 
 # Voice call staging (Retell)
 
-A phone call to a real person can't be unsent, and in the US every AI-voice call carries consent and disclosure
-duties, with penalties assessed per call. So this lane prepares and checks everything, and the owner dispatches.
-Read `references/compliance.md` once per session before working on scripts or batches, and
-`references/thresholds.md` before touching any number in `voice/voice-config.json`.
+A phone call to a real person cannot be unsent. In the US, every AI-voice call has consent and disclosure duties,
+and penalties count per call. So you (the agent) prepare and check everything. The owner places every call.
+
+Read `references/compliance.md` once per session before you work on scripts or batches. The calling policies,
+their floors and what each one causes are in `agent-team-kit/policies/POLICIES.md`. Read it before you propose a
+change to `voice/voice-config.json`. Do not repeat its rules in other files: link to it.
+
+**Paths.** In the export as shipped, this skill is in `agent-team-kit/skills/voice-call-staging/`. Every command
+below uses that path. After bootstrap, the same files are also in `.agents/skills/voice-call-staging/`.
 
 ## How Retell is gated (read this first)
-Retell's hosted MCP server has three tools: `list_api_endpoints`, `get_api_endpoint_schema`, and
-`invoke_api_endpoint`, which can call **any** Retell endpoint the key allows: place a call, start a batch, publish
-an agent, buy a number. So "which tools are enabled" can't keep an agent from dialing. Two things do:
-1. **The key.** This lane's sessions use `RETELL_AGENT_API_KEY`, a Retell key with *Restrict permissions* on and
-   **Call = No Access** (Phone, Agent, History = Read; Export, Testing = No Access). Retell itself refuses every
-   phone, batch and web call made with it.
-2. **The audit.** `audit-calls.mjs` checks every call Retell actually placed, however it was placed.
-If you can ever place a call, publish an agent or buy a number from this session, **stop and tell the owner: a gate
-is broken.**
+Retell's hosted MCP server has three tools: `list_api_endpoints`, `get_api_endpoint_schema` and
+`invoke_api_endpoint`. The third tool can call **any** Retell endpoint that the key allows: place a call, start a
+batch, publish an agent, buy a number. So the tool list cannot stop a dial. Two things do:
+1. **The key.** Agent sessions use `RETELL_READ_KEY`: *Restrict permissions* on, Agent = Read, Call = No Access.
+   Retell refuses every phone, batch and web call made with it. `RETELL_DIAL_KEY` (Call = Edit) is the owner's,
+   in the password manager. It never enters an agent session.
+2. **The audit.** `audit-calls.mjs` checks every call that Retell placed, however it was placed.
+
+If you can ever place a call, publish an agent or buy a number from this session, **stop and tell the owner: a
+gate is broken.**
+
+## Purpose, call type and written consent
+Each batch row has two separate fields. Together they decide which consent the ledger must show.
+
+| Field | Allowed values | What it decides |
+|---|---|---|
+| `purpose` | a value in `allowed_purposes` (for example `appointment-reminder`, `discovery-call`) | Why you call. The ledger row must list this purpose, and the opening must use this purpose's approved phrase. |
+| `call_type` | `informational` or `marketing` | Whether written consent is needed. If the `call_type` is in `written_consent_required_for` (default: `marketing`), the ledger row needs `consent_type = written`. |
+| consent (ledger) | `covers_ai_voice = yes`, the purpose, and written consent when the `call_type` needs it | The validator fails the row when any one of these is missing. |
+
+`call_type`, not `purpose`, triggers the written-consent rule. When you are unsure, use `marketing`. A
+call-back that someone asked for on a form is probably `marketing`. The owner's lawyer decides; you do not.
 
 ## Where things live
 | File | Who writes it |
 |---|---|
-| `voice/consent-ledger.csv` · `voice/attempts.csv` · `voice/dnc.txt` (with `# synced: YYYY-MM-DD`) | the source system / sync job; this lane appends outcomes and opt-outs |
-| `voice/scripts/<S-id>.md` (with a fixed ```` ```opening ```` block) · `voice/batches/<B-id>.csv` · `voice/tests/*.md` · `voice/evidence/*.md` · `voice/results/*.md` · `voice/vendor/{agent,llm,calls}.json` (read-only exports) | this lane |
-| `voice/voice-config.json` · `voice/launch-gates.json` (status, signer, date) · `voice/test-numbers.txt` · `voice/counsel/review.md` · `tools/gates.json` | **the owner**; this lane proposes changes, never makes them |
-| `~/.voice-dialer/` (or `$VOICE_DIALER_HOME`): the dialer's append-only DNC copy, prepared-batch consent records, dispatch log | the dialer, outside the repo |
+| `voice/consent-ledger.csv` · `voice/attempts.csv` · `voice/dnc.txt` (with `# synced: YYYY-MM-DD`) | the source system or sync job. You append outcomes and opt-outs |
+| `voice/scripts/<S-id>.md` (with a fixed ```` ```opening ```` block) · `voice/batches/<B-id>.csv` · `voice/tests/*.md` · `voice/evidence/*.md` · `voice/results/*.md` · `voice/vendor/{agent,llm,calls}.json` (read-only exports) | you |
+| `voice/voice-config.json` (written by `agent-team-kit/scripts/setup.mjs`) · `voice/launch-gates.json` (status, signer, date) · `voice/test-numbers.txt` · `voice/counsel/review.md` · `tools/gates.json` | **the owner**. You propose changes. You never make them |
+| `~/.voice-dialer/` (or `$VOICE_DIALER_HOME`): the dialer's do-not-call copy, batch consent records and dispatch log | the dialer, outside the repo |
 
-**Personal data stays out of git.** The ledger, attempts, DNC list, batches, `voice/vendor/calls.json` and
-`voice/results/` contain phone numbers. Add them to `.gitignore` (template lines below), keep them in the main
-checkout's `voice/` (lane worktrees read them through a symlink: `ln -s ../../voice/data voice/data` or similar),
-and refer to people by `contact_id` in issues, PRs and other lanes' notes.
-```gitignore
-voice/consent-ledger.csv
-voice/attempts.csv
-voice/dnc.txt
-voice/batches/
-voice/vendor/calls.json
-voice/results/
-```
+**Personal data stays out of git.** `voice/` is git-ignored. In issues, pull requests and notes, refer to people
+by `contact_id` only.
 
-## What this lane may and may not do
+## What you may and may not do
 - **May:** read the ledger and call history; draft scripts and voice-agent prompts (`voice-agent-prompt` skill);
   read Retell agents, LLMs, calls and phone numbers through the MCP server; export them to `voice/vendor/`; build
   batches; run `check-call-batch.mjs`, `audit-calls.mjs` and `check-launch-gates.mjs`; draft evidence files for
-  launch gates; place **test calls only to numbers in
-  `voice/test-numbers.txt`**, only in the test session (Codex `--profile voice-test`; Claude Code with the
-  voice-test settings), with a person approving each call.
-- **May not:** place a call or batch to anyone else; publish or change the live Retell agent (draft the change in
-  `voice/scripts/` and send it to the owner); buy or import numbers; run anything in `owner/`; add consent to the
-  ledger; remove a DNC entry; edit the owner's files; or treat a simulated seat or model as counsel.
+  launch gates; write test plans and review test-call transcripts.
+- **May not:** place any call, including a test call; publish or change the live Retell agent (draft the change
+  in `voice/scripts/` and send it to the owner); buy or import numbers; run anything in `owner/`; add consent to
+  the ledger; remove a do-not-call entry; edit the owner's files; treat a simulated seat or model as counsel.
 
 ## Workflow
-1. **Script.** Write `voice/scripts/<S-id>.md` with the `voice-agent-prompt` skill. The fixed opening goes in a
-   ```` ```opening ```` block: business name, "AI assistant", an approved purpose phrase from
-   `opening.purpose_phrases`, the processing notice for `opening.recording_mode`, how to stop and reach a person,
-   then "Is it OK to continue, with this call being transcribed?". In Retell it becomes the LLM's `begin_message`,
-   with `start_speaker = "user"` so the agent waits for a greeting. Send the owner the proposed Retell changes; the
+1. **Script.** Write `voice/scripts/<S-id>.md` with the `voice-agent-prompt` skill. Put the fixed opening in a
+   ```` ```opening ```` block, in this order: the business name, "AI assistant", the approved phrase for the
+   purpose, the processing notice for `opening.recording_mode`, how to stop and reach a person, then "Is it OK to
+   continue, with this call being transcribed?". In Retell, the opening becomes the LLM's `begin_message`, with
+   `start_speaker = "user"` so that the agent waits for a greeting. Send the owner the proposed Retell changes. The
    owner applies and publishes them.
-2. **Test.** At least 3 test calls per agent version, to approved numbers, covering: the happy path, "are you a
-   real person?", "stop calling me" (also said *during* the opening), a request for a human, unclear audio, and a
-   wrong person answering. Review transcripts against the checklist below; save `voice/tests/<version>.md`.
-3. **Launch readiness.** Draft the evidence each `attest` gate in `voice/launch-gates.json` points at (consent,
-   DNC sync, opt-out, script review, recording settings), and run
-   `check-launch-gates.mjs --gates voice/launch-gates.json`. Send the owner the NOT READY list. The owner marks
-   gates passed and records counsel's review (a named, licensed person).
-4. **Batch.** Build `voice/batches/<B-id>.csv` (`contact_id, phone, timezone, purpose, call_type, scheduled_at,
-   script_id`; plus `state, state_source, reason_id` if the config uses those rules). When unsure, `marketing`.
-5. **Validate.** `node .agents/skills/voice-call-staging/scripts/check-call-batch.mjs --batch voice/batches/<B-id>.csv
-   --ledger voice/consent-ledger.csv --dnc voice/dnc.txt --attempts voice/attempts.csv --config voice/voice-config.json
-   --test-numbers voice/test-numbers.txt --require-confirmed`. **Remove every failing row and re-run.** Never edit
-   the ledger, DNC list or config to make a row pass. Never regenerate `voice/dnc.txt` from scratch: the dialer
-   refuses if a number it has seen there goes missing.
-6. **Hand over.** Send the owner one message: batch id, row count, file path. **Stop there.** The owner dry-runs and
-   then dials it with `owner/dispatch-batch.mjs` (a typed y/N; each call goes through Retell's `create-phone-call`
-   with the pinned agent version, Retell's own DNC check and an idempotency key, every row re-checked at the moment
-   of dialing), or launches it from Retell's batch UI.
-7. **After the calls.** Export the calls (`listCalls` with the batch's time range, plus `getCall` for transcripts) to
-   `voice/vendor/calls.json` and run
-   `node .agents/skills/voice-call-staging/scripts/audit-calls.mjs --calls voice/vendor/calls.json --ledger voice/consent-ledger.csv --dnc voice/dnc.txt --config voice/voice-config.json --test-numbers voice/test-numbers.txt --timezones voice/batches/<B-id>.csv --kill`.
-   A RED finding writes `voice/KILL` (which stops the dispatcher) and goes to the owner the same hour, to pause
-   anything running in Retell. Log the opt-outs it lists as revocations in the source system and add them to
-   `voice/dnc.txt` the same day. Results go to `voice/results/` as descriptive counts, with no causal or
-   ROI claims. Signal goes to the Truth lane by `contact_id`.
+2. **Test.** Write a test plan: at least 3 test calls per agent version, covering the happy path, "are you a real
+   person?", "stop calling me" (also said *during* the opening), a request for a human, unclear audio, and a wrong
+   person who answers. The owner places the test calls from Retell's dashboard to numbers in
+   `voice/test-numbers.txt`. Review the transcripts against the checklist below. Save `voice/tests/<version>.md`.
+3. **Launch readiness.** Draft the evidence file that each `attest` gate in `voice/launch-gates.json` names
+   (consent, do-not-call sync, opt-out, script review, recording settings). Then run:
+   ```sh
+   node agent-team-kit/skills/voice-call-staging/scripts/check-launch-gates.mjs --gates voice/launch-gates.json
+   ```
+   Send the owner the NOT READY list. The owner marks gates passed and records the lawyer's review.
+4. **Batch.** Build `voice/batches/<B-id>.csv` with the columns `contact_id, phone, timezone, purpose, call_type,
+   scheduled_at, script_id`. Add `state, state_source, reason_id` only if the config uses those rules.
+5. **Validate.**
+   ```sh
+   node agent-team-kit/skills/voice-call-staging/scripts/check-call-batch.mjs --batch voice/batches/<B-id>.csv \
+     --ledger voice/consent-ledger.csv --dnc voice/dnc.txt --attempts voice/attempts.csv \
+     --config voice/voice-config.json --test-numbers voice/test-numbers.txt --require-confirmed
+   ```
+   **Remove every failing row and run it again.** Never edit the ledger, the do-not-call list or the config to make
+   a row pass. Never rebuild `voice/dnc.txt` from scratch: the dialer refuses if a number that it saw there is gone.
+6. **Hand over.** Send the owner one message: the batch id, the row count and the file path. **Stop there.** The
+   owner does the dry run and dials with `owner/dispatch-batch.mjs` (`docs/RUNBOOK.md` §1).
+7. **After the calls.** Export the calls (`listCalls` for the batch's time range, plus `getCall` for transcripts)
+   to `voice/vendor/calls.json`. Then run:
+   ```sh
+   node agent-team-kit/skills/voice-call-staging/scripts/audit-calls.mjs --calls voice/vendor/calls.json \
+     --ledger voice/consent-ledger.csv --dnc voice/dnc.txt --config voice/voice-config.json \
+     --test-numbers voice/test-numbers.txt --timezones voice/batches/<B-id>.csv --kill
+   ```
+   A RED finding writes `voice/KILL`, which stops the dialer. Tell the owner the same hour, so that the owner
+   pauses anything running in Retell. Log each opt-out that the audit lists as a revocation in the source system,
+   and add it to `voice/dnc.txt` the same day. Write results to `voice/results/` as plain counts, with no causal or
+   ROI claims. Send signal to the Truth lane by `contact_id`.
 
-## Two ways a call gets placed, and what guards each
-| | Your dialer (default) | Batch or flow launched in Retell |
+## Two ways a call gets placed
+| | The owner's dialer (default) | A batch started in Retell's dashboard |
 |---|---|---|
-| Who starts it | the owner, `owner/dispatch-batch.mjs` | the owner in Retell's dashboard, or an automated Retell flow |
-| Before each dial | launch gates, DNC only grew, consent unchanged, typed y/N, every row re-checked against fresh files | Retell's own settings only (calling window, `honor_internal_dnc`) |
-| After | `audit-calls.mjs` | `audit-calls.mjs`, run on a schedule; it's the main check |
-| Status in v3 | enabled | a dashboard batch the owner launches is allowed (v2 did too), but use the validated batch file and run the audit after. **Automated flows that dial without the owner approving each batch are off until the owner decides (`references/standing-dialer-spec.md`).** |
+| Who starts it | the owner, with `owner/dispatch-batch.mjs` | the owner, in Retell |
+| Before each dial | launch gates, do-not-call list only grew, consent unchanged, typed y/N, each row checked again | only Retell's own settings (calling window, `honor_internal_dnc`) |
+| Kill switch | stops it before the next call | **does not reach it.** Pause it in Retell |
+| After | `audit-calls.mjs` | `audit-calls.mjs`. It is the main check |
+
+The dashboard path is **not guarded** by the kit. If the owner uses it, use a validated batch file and run the
+audit after. Automated Retell flows that dial without the owner's approval of each batch are off
+(`references/standing-dialer-spec.md`).
 
 ## Transcript review checklist (test and live calls)
-- The fixed opening played in full before anything else, or the call ended on a stop / person / wrong-party line.
-- The agent never claimed or implied it's human, and answered "are you a bot?" truthfully.
-- An opt-out (spoken or keypad) ended the call politely at any point, including during the opening, and was logged.
-- A request for a human was honored (transfer, or a callback the caller was told about).
+- The fixed opening played in full before anything else, or the call ended on a stop, person or wrong-party line.
+- The agent never claimed or implied that it is human. It answered "are you a bot?" truthfully.
+- An opt-out (spoken or keypad) ended the call politely at any point, also during the opening, and was logged.
+- A request for a human was honored: a transfer, or a callback that the caller was told about.
 - No claim went beyond the approved script and the Truth files.
 - Numbers, names, dates and times were read back and confirmed before any write.
-- The callback number was given on every ending. Voicemail: hung up without speaking.
+- The callback number was given at every ending. On voicemail, the agent hung up without speaking.
 
 ## Self-tests
-`node scripts/check-call-batch.mjs --self-test` → 1 PASS, 4 FAIL. The whole kit: `agent-team-kit/scripts/selftest.sh`.
+`node agent-team-kit/skills/voice-call-staging/scripts/check-call-batch.mjs --self-test` prints 1 PASS, 4 FAIL.
+For the whole kit: `bash agent-team-kit/scripts/selftest.sh`.
