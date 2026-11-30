@@ -17,8 +17,8 @@
 Gates are enforced in tool configuration (Codex `.codex/config.toml`: an `enabled_tools` allow-list, plus
 `disabled_tools` and per-tool `approval_mode = "prompt"`; Claude Code `.claude/settings.json`:
 `permissions.deny`), not only in prompts. The exact tool names per tier live in `tools/gates.json`
-(from `core/gates.template.json`), which `scripts/check-tool-gates.mjs` lints the configs against and the
-`voice-guard` hook enforces at runtime. Keep the two files in step.
+(from `core/gates.template.json`); `scripts/check-tool-gates.mjs` checks that every R2/R3 tool there is denied
+in the configs. Keep the two files in step.
 
 ## Capabilities
 

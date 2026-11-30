@@ -5,8 +5,8 @@
 covered). `check-launch-gates.mjs` refuses a reviewer that looks like a simulated seat, an agent or a model,
 and refuses the review once `voice/voice-config.json` changes (hash mismatch).*
 
-**What this is not:** the kit's round-table outputs (`reference/voice-blueprint/`, `lane-roundtable` runs)
-contain a simulated "counsel" or "compliance" seat. That is a model arguing a position. It is never counsel
+**What this is not:** a debate or round table among agents (the `lane-debate` skill, or the v3 round tables
+behind this kit) may contain a simulated "counsel" or "compliance" seat. That is a model arguing a position. It is never counsel
 and can never be entered here.
 
 ```counsel-review

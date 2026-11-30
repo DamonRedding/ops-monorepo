@@ -17,15 +17,11 @@ jobs:
         run: node agent-team-kit/scripts/check-decisions.mjs audit --prefixes "{{T}},{{B}},{{V}}"
       - name: Skills are valid
         run: node agent-team-kit/scripts/validate-skills.mjs .agents/skills
-      - name: No dangerous tool reachable from agent sessions
+      - name: Every send, publish, dial and pay tool is denied to agent sessions
         run: |
           args="--gates tools/gates.json"
           [ -f .codex/config.toml ] && args="$args --codex .codex/config.toml"
           [ -f .claude/settings.json ] && args="$args --claude .claude/settings.json"
-          [ -f .mcp.json ] && args="$args --claude-mcp .mcp.json"
           node agent-team-kit/scripts/check-tool-gates.mjs $args
       - name: Kit gate tests (offline)
-        run: agent-team-kit/scripts/selftest.sh --quick   # the full mutation check is for kit releases
-      - name: No unsupported causal or compliance claims (Voice lane only)
-        if: hashFiles('voice/pilot-design.md') != ''
-        run: node .agents/skills/voice-call-staging/scripts/check-claims.mjs
+        run: agent-team-kit/scripts/selftest.sh

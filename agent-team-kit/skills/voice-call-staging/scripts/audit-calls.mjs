@@ -2,7 +2,7 @@
 /**
  * audit-calls: check every outbound call Retell actually placed against the house rules, after the fact.
  *
- * This is the safety net that works however a call was placed: by the owner's dispatcher, by a batch launched in
+ * This is the safety net that works however a call was placed: by your dialer, by a batch launched in
  * Retell's dashboard, or by an automated Retell flow. Anything the pre-dial gates missed shows up here.
  * It's read-only, so an agent session may run it with the scoped key (History = Read).
  *

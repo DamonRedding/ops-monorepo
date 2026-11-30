@@ -1,54 +1,36 @@
 # Project-scoped Codex config → save as .codex/config.toml (Codex reads it only in trusted projects).
-# Checked against the openai/codex source, Nov 2026 (see SETUP.md §4 for the exact semantics). Re-check on upgrade,
-# then run:  node scripts/check-tool-gates.mjs --gates tools/gates.json --codex .codex/config.toml
+# Check it:  node agent-team-kit/scripts/check-tool-gates.mjs --gates tools/gates.json --codex .codex/config.toml
 # Never put secrets here. Use *_env_var keys and set the variables in your shell or a secrets manager.
 
-sandbox_mode = "workspace-write"   # writes only inside the repo: the owner zone stays out of reach
-approval_policy = "on-request"     # never "never": that auto-approves MCP prompts under full access
-
-[sandbox_workspace_write]
-network_access = false             # keep false: a Codex session can read files outside the repo, so with network on it
-                                   # could read a dialing key and call the vendor (MERGE-018). Lanes that need a package
-                                   # install do it in a separate, voice-free session or ask the owner.
+approval_policy = "on-request"     # never "never": that auto-approves MCP prompts
 
 [agents]
 max_concurrent_threads_per_session = 4
 
-# ── Second line of defence: block R2/R3 tools and the owner's dialer even if the lists below are wrong ──
-# Codex hooks FAIL OPEN on a timeout or any exit code other than 2, and may need to be trusted (/hooks)
-# before they run. So the enabled_tools lists below are the real gate; this hook only catches mistakes.
-# Use the absolute path owner/init.sh printed: the hook lives in the owner zone, outside the repo, so agents can't
-# edit it and it survives worktrees being removed.
-[[hooks.PreToolUse]]
-matcher = "^(mcp__.*|Bash|shell|exec_command)$"
-[[hooks.PreToolUse.hooks]]
-type = "command"
-command = "node {{OWNER_ZONE}}/hooks/voice-guard.mjs"
-timeout = 10
-statusMessage = "voice-guard: checking tool gates"
+# ── Send tools are off: agents draft, you send ─────────────────────────────────────────────
+# disabled_tools removes a tool from the server (codex-rs/config/src/mcp_types.rs). Every R2/R3 tool in
+# tools/gates.json for a server you configure must be listed here. Uncomment and point these at your servers.
+# [mcp_servers.gmail]
+# url = "https://gmail.example.com/mcp"
+# bearer_token_env_var = "GMAIL_MCP_TOKEN"
+# disabled_tools = ["send_message", "reply", "forward"]
+# default_tools_approval_mode = "prompt"
 
-# ── Example: email (drafts only). No send tool is enabled. ───────────────────────────────
-# [mcp_servers.email]
-# url = "https://email.example.com/mcp"
-# bearer_token_env_var = "EMAIL_TOKEN"
-# enabled_tools = ["search_threads", "create_draft", "update_draft"]   # allow-list: new vendor tools stay hidden
+# [mcp_servers.twenty]
+# url = "https://twenty.example.com/mcp"
+# bearer_token_env_var = "TWENTY_MCP_TOKEN"
+# disabled_tools = ["send_email", "send_campaign", "send_campaign_test"]
 # default_tools_approval_mode = "prompt"
 
 # ── Voice platform: Retell's hosted MCP server ──────────────────────────────────────────────
 # Retell exposes three tools: list_api_endpoints, get_api_endpoint_schema and invoke_api_endpoint. The last one can
 # call ANY endpoint the API key allows (place calls, batch calls, publish agents, buy numbers), so tool lists can't
-# separate reading from dialing. Two things do:
-#   1. THE KEY. Create a Retell API key with "Restrict permissions" on: Call = No Access, Phone = Read,
-#      Agent = Read, History = Read, Export = No Access, Testing = No Access. With Call = No Access, Retell itself
-#      refuses every phone, batch and web call made with this key. Name it e.g. "agent-sessions (read only)".
-#      Launch gate G2-retell-key-scoped asks you to record that screenshot.
-#   2. voice-guard reads which endpoint invoke_api_endpoint is calling and allows only get*/list* endpoints.
-# Every MCP server you configure must be listed in tools/gates.json (the linter fails otherwise, and voice-guard
-# blocks unlisted servers), so a renamed server can't slip past.
+# separate reading from dialing. The key does: create a Retell API key with "Restrict permissions" on:
+# Call = No Access, Phone = Read, Agent = Read, History = Read, Export = No Access, Testing = No Access.
+# With Call = No Access, Retell itself refuses every phone, batch and web call made with this key.
 [mcp_servers.retell]
 url = "https://mcp.retellai.com"
-bearer_token_env_var = "RETELL_AGENT_API_KEY"     # the scoped, no-calls key. Never the owner's dialing key.
-enabled_tools = ["list_api_endpoints", "get_api_endpoint_schema", "invoke_api_endpoint"]
+bearer_token_env_var = "RETELL_AGENT_API_KEY"     # the scoped, no-calls key. Never your dialing key.
 default_tools_approval_mode = "prompt"
 [mcp_servers.retell.tools.list_api_endpoints]
 approval_mode = "approve"                         # R0: lists endpoint names
@@ -57,5 +39,4 @@ approval_mode = "approve"                         # R0: reads one endpoint's sch
 
 # The test-call server is NOT defined here. It lives only in $CODEX_HOME/voice-test.config.toml under a
 # different name (retell_test), and you start that session with `codex --profile voice-test`.
-# Why: this project file outranks the profile, so anything defined here applies to every session,
-# including the test session, and a profile can't loosen it.
+# Why: this project file outranks the profile, so anything defined here applies to every session.

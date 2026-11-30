@@ -1,0 +1,28 @@
+{
+  "name": "voice-ops-console",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Read-only console for the voice lane: shows agents and gate status. It never dials, sends, publishes or pays.",
+  "scripts": {
+    "dev": "tsx server/index.ts",
+    "build": "vite build",
+    "start": "NODE_ENV=production tsx server/index.ts",
+    "test": "node --test \"server/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^4.5.0",
+    "express": "^5.1.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.2",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.6",
+    "@types/react-dom": "^19.1.5"
+  }
+}

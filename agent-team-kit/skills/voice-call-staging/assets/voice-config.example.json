@@ -14,6 +14,7 @@
     "recording_mode": "transcribed",
     "callback_number": "+1 512 555 0100"
   },
+  "retell": { "agent_id": "agent_...", "agent_version": 0, "from_number": "+15125550100" },
   "provenance": {
     "window": { "source": "pilot-default", "ref": "kit v2: 09:00-20:00 callee-local, stricter than the 8 a.m.-9 p.m. solicitation window in 47 CFR 64.1200(c)(1); some states are narrower" },
     "max_attempts_24h": { "source": "pilot-default", "ref": "kit v2 house rule" },

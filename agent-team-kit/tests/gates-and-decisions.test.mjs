@@ -14,17 +14,17 @@ test("validator self-test (v2 behaviour unchanged)", () => {
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
-test("the shipped launch-gates template is NOT ready (nothing is signed)", () => {
+test("the shipped launch-gates template is NOT ready (nothing is attested)", () => {
   const tpl = JSON.parse(readFileSync(join(KIT, "skills/voice-call-staging/assets/launch-gates.template.json"), "utf8"));
   const out = checkGates(tpl, { root: join(KIT, "tests", ".tmp", "empty") });
   assert.equal(out.ready, false);
-  assert.ok(out.results.filter((r) => r.id !== "G2-validator").every((r) => !r.pass));
+  assert.ok(out.results.every((r) => !r.pass));
 });
 
-test("a fully signed project is ready", () => {
-  const { root, home } = makeProject("gates-ready");
+test("a fully attested project is ready", () => {
+  const { root } = makeProject("gates-ready");
   const doc = JSON.parse(readFileSync(join(root, "voice/launch-gates.json"), "utf8"));
-  const out = checkGates(doc, { root, home });
+  const out = checkGates(doc, { root });
   assert.equal(out.ready, true, JSON.stringify(out.results.filter((r) => !r.pass), null, 1));
 });
 
@@ -33,20 +33,10 @@ test("signers that aren't people are refused; real names that look similar are n
   for (const s of ["Sam Owner", "Ai Tanaka", "Jordan Example, Esq.", "Agnes Modelski"]) assert.ok(!NOT_A_PERSON.test(s), s);
 });
 
-test("pilot design without a holdout arm is refused", () => {
-  const { root, w } = makeProject("gates-no-holdout", { approve: false });
-  w("voice/pilot-design.md", "```pilot-design\nprimary_outcome: attended\noutcome_window_days: 14\nholdout_share: 0\nmin_outcomes_per_arm: 30\ncausal_claims_allowed_when: never\ndecision_owner: Sam\n```\n");
-  const doc = JSON.parse(readFileSync(join(root, "voice/launch-gates.json"), "utf8"));
-  const r = checkGates(doc, { root }).results.find((x) => x.id === "G10-pilot-design");
-  assert.ok(r, "G10 present");
-  assert.equal(r.pass, false);
-  assert.match(r.fails.join(" "), /holdout arm is required/);
-});
-
 test("an evidence file that doesn't exist fails the gate even if marked pass", () => {
-  const { root } = makeProject("gates-no-evidence", { approve: false, mutate: (ctx) => { ctx.gatesPatch = (g) => { g.gates.find((x) => x.id === "G2-call-caps").evidence = "voice/evidence/missing.md"; return g; }; } });
+  const { root } = makeProject("gates-no-evidence", { mutate: (ctx) => { ctx.gatesPatch = (g) => { g.gates.find((x) => x.id === "G1-dnc-sync").evidence = "voice/evidence/missing.md"; return g; }; } });
   const doc = JSON.parse(readFileSync(join(root, "voice/launch-gates.json"), "utf8"));
-  const r = checkGates(doc, { root }).results.find((x) => x.id === "G2-call-caps");
+  const r = checkGates(doc, { root }).results.find((x) => x.id === "G1-dnc-sync");
   assert.match(r.fails.join(" "), /evidence file missing/);
 });
 
@@ -95,13 +85,6 @@ test("decisions: simulated input presented as counsel fails", () => {
   const fine = entry("The round table's compliance seat is not counsel and nothing here is counsel-confirmed.\n**Dissent:** a\n**Reopen if:** b");
   assert.deepEqual(lintLog(fine, P).problems, []);
 });
-test("decisions: the kit's own merge log passes", () => {
-  const md = readFileSync(join(KIT, "merge/decisions.md"), "utf8");
-  const r = lintLog(md, ["MERGE"]);
-  assert.ok(r.count >= 10, `only ${r.count} entries`);
-  assert.deepEqual(r.problems, []);
-});
-
 // ── v2 bugs fixed in v3 (MERGE-009) ──────────────────────────────────────
 const cfg = { allowed_purposes: ["p"], approved_scripts: ["s"], now: "2026-12-01T16:00:00Z" };
 const row = { contact_id: "C1", phone: "+15125550101", timezone: "America/Chicago", purpose: "p", call_type: "marketing", scheduled_at: "2026-12-01T16:00:00Z", script_id: "s" };
@@ -135,7 +118,7 @@ test("a test number in a real batch fails", () => {
   assert.match(check({ testNumbers: new Set([row.phone]) }).fails.join(), /test number/);
 });
 test("CLI: missing DNC file is an input error (exit 2), not an empty list", () => {
-  const { root } = makeProject("cli-no-dnc", { approve: false });
+  const { root } = makeProject("cli-no-dnc");
   const r = spawnSync(process.execPath, [join(SCRIPTS, "check-call-batch.mjs"), "--batch", join(root, "voice/batches/B-001.csv"), "--ledger", join(root, "voice/consent-ledger.csv"), "--dnc", join(root, "voice/nope.txt"), "--attempts", join(root, "voice/attempts.csv"), "--config", join(root, "voice/voice-config.json")], { encoding: "utf8" });
   assert.equal(r.status, 2, r.stdout + r.stderr);
 });
@@ -147,15 +130,6 @@ test("floor: looser than v2 needs counsel; outside 08:00-21:00 is never allowed"
   assert.ok(floorProblems({ window: { start: "07:30", end: "20:00" }, provenance: { window: { source: "counsel-confirmed", ref: "x" } } }).some((f) => /federal/.test(f)));
   assert.ok(floorProblems({ written_consent_required_for: [] }).some((f) => /marketing/.test(f)));
 });
-test("pilot arm assignment is deterministic and roughly the declared share", async () => {
-  const { pilotArm } = await import("../skills/voice-call-staging/scripts/check-call-batch.mjs");
-  const pilot = { assignment_seed: "s", holdout_share: "0.3" };
-  const arms = Array.from({ length: 2000 }, (_, i) => pilotArm(`C-${i}`, pilot));
-  const share = arms.filter((a) => a === "holdout").length / arms.length;
-  assert.ok(share > 0.25 && share < 0.35, String(share));
-  assert.equal(pilotArm("C-7", pilot), pilotArm("C-7", pilot));
-});
-
 test("opening lint: the v3 default opening passes; each missing element fails", async () => {
   const { lintOpenings } = await import("../skills/voice-call-staging/scripts/check-launch-gates.mjs");
   const cfg = { approved_scripts: ["S"], opening: { business_name: "Tidewater", purpose_phrases: ["the discovery call you asked for"], recording_mode: "transcribed", callback_number: "+1 512 555 0100" } };
@@ -174,45 +148,16 @@ test("opening lint: the v3 default opening passes; each missing element fails", 
   for (const [text, re] of cases) assert.ok(lintOpenings(cfg, () => text).some((p) => re.test(p)), `expected ${re}`);
 });
 
-test("claims guard: required sample, machine-set label, and blocked claims", async () => {
-  const { requiredPerArm, pilotLabel, checkFile } = await import("../skills/voice-call-staging/scripts/check-claims.mjs");
-  const n = requiredPerArm(0.1, 0.1); // 10% vs 20%
-  assert.ok(n > 180 && n < 210, String(n)); // ~199 per arm
-  const solo = pilotLabel({ baseline_rate_assumed: "0.1", minimum_detectable_effect: "0.1", expected_eligible_per_day: "10", pilot_days: "30", holdout_share: "0.3" });
-  assert.equal(solo.label, "DESCRIPTIVE"); // 10/day x 30 days x 0.3 = 90 < 199
-  const big = pilotLabel({ baseline_rate_assumed: "0.1", minimum_detectable_effect: "0.1", expected_eligible_per_day: "40", pilot_days: "30", holdout_share: "0.5" });
-  assert.equal(big.label, "POWERED");
-  assert.equal(pilotLabel(null).label, "DESCRIPTIVE");
-  assert.ok(checkFile("AI calls increased bookings by 30%.", solo).length === 1);
-  assert.ok(checkFile("---\nsample_reached: true\n---\nThe AI arm caused a 9-point lift.", solo).length === 1, "still DESCRIPTIVE");
-  assert.deepEqual(checkFile("---\nsample_reached: true\n---\nThe AI arm caused a 9-point lift.", big), []);
-  assert.deepEqual(checkFile("Descriptive only: 40 calls, 6 booked. No comparison yet.", solo), []);
-  assert.ok(checkFile("Our calls are TCPA-safe.", solo).some((p) => /compliance claim/.test(p)));
-  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
-  const { tmpdir } = await import("node:os");
-  const r = mkdtempSync(join(tmpdir(), "claims-")); mkdirSync(join(r, "voice/counsel"), { recursive: true }); writeFileSync(join(r, "voice/counsel/review.md"), "x");
-  assert.deepEqual(checkFile("Scope cleared by counsel (see voice/counsel/review.md).", solo, { root: r }), []);
+test("the launch gates are the consent, disclosure, opt-out and dial-key-scope ones", () => {
+  const tpl = JSON.parse(readFileSync(join(KIT, "skills/voice-call-staging/assets/launch-gates.template.json"), "utf8"));
+  assert.deepEqual(tpl.gates.map((g) => g.id), ["G1-consent-evidence", "G1-dnc-sync", "G1-optout-propagation", "G1-retell-key-scoped", "G3-script-approved", "G3-opening-lint", "G3-recording-matches-disclosure"]);
+  assert.ok(tpl.gates.filter((g) => g.kind === "auto").every((g) => g.auto === "opening-lint"));
 });
-
 test("launch gates: evidence paths can't escape the repo", () => {
-  const { root } = makeProject("gates-escape", { approve: false, mutate: (c) => { c.gatesPatch = (g) => { g.gates.find((x) => x.id === "G2-call-caps").evidence = "../../../../etc/hosts"; return g; }; } });
+  const { root } = makeProject("gates-escape", { mutate: (c) => { c.gatesPatch = (g) => { g.gates.find((x) => x.id === "G1-dnc-sync").evidence = "../../../../etc/hosts"; return g; }; } });
   const doc = JSON.parse(readFileSync(join(root, "voice/launch-gates.json"), "utf8"));
-  const r = checkGates(doc, { root }).results.find((x) => x.id === "G2-call-caps");
+  const r = checkGates(doc, { root }).results.find((x) => x.id === "G1-dnc-sync");
   assert.match(r.fails.join(" "), /inside the repo/);
-});
-test("launch gates: a tiny holdout is refused", () => {
-  const { root } = makeProject("gates-tiny-holdout", { approve: false, mutate: (c) => { c.holdout = "0.0001"; } });
-  const doc = JSON.parse(readFileSync(join(root, "voice/launch-gates.json"), "utf8"));
-  assert.match(checkGates(doc, { root }).results.find((x) => x.id === "G10-pilot-design").fails.join(" "), /too small/);
-});
-
-test("claims guard catches the red team's phrasings", async () => {
-  const { checkFile, pilotLabel } = await import("../skills/voice-call-staging/scripts/check-claims.mjs");
-  const solo = pilotLabel(null);
-  for (const t of ["The agent generated 40% more booked calls.", "Bookings went up 3x.", "Speed to lead improved revenue by 20%.", "We did not hire anyone, and AI calls doubled bookings."]) {
-    assert.ok(checkFile(t, solo).length, t);
-  }
-  assert.ok(checkFile("TCPA compliant per voice/counsel/fake.md", solo, { root: KIT }).length, "a cited counsel file must exist");
 });
 test("decisions: simulated counsel caught across lines and by model/agent names", () => {
   for (const body of ["Counsel confirmed the window (source: Opus counsel persona).", "Counsel confirmed via the legal agent.", "Counsel confirmed the window.\nSource: round-table compliance seat."]) {
@@ -221,16 +166,12 @@ test("decisions: simulated counsel caught across lines and by model/agent names"
   }
 });
 
-test("validator: a holdout-arm contact fails in an AI batch", () => {
-  const r = checkBatch({ batch: [row], ledger: [good], dnc: new Set(), attempts: [], dncSynced: new Date("2026-11-30"), config: cfg, pilot: { assignment_seed: "s", holdout_share: "0.99" } })[0];
-  assert.match(r.fails.join(), /holdout arm/);
-});
 test("launch gates: counsel reviewed a different config (hash mismatch)", () => {
-  const { root, home } = makeProject("gates-counsel-stale", { approve: false });
+  const { root } = makeProject("gates-counsel-stale");
   const p = join(root, "voice/voice-config.json");
   const c = JSON.parse(readFileSync(p, "utf8")); c.max_attempts_24h = 1; c.note = "edited after counsel's review";
   writeFileSync(p, JSON.stringify(c, null, 2));
   const doc = JSON.parse(readFileSync(join(root, "voice/launch-gates.json"), "utf8"));
-  const r = checkGates(doc, { root, home }).results.find((x) => x.id === "G2-thresholds-confirmed");
+  const r = checkGates(doc, { root }).results.find((x) => x.id === "G1-consent-evidence");
   assert.match(r.fails.join(" "), /reviewed a different voice-config.json/);
 });

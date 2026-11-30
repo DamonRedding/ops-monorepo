@@ -1,5 +1,5 @@
 {
-  "$comment": "Save as .mcp.json. The Retell key here is the scoped agent key (Call = No Access). Never the owner's dialing key.",
+  "$comment": "Save as .mcp.json. The Retell key here is the scoped agent key (Call = No Access). Never your dialing key.",
   "mcpServers": {
     "retell": {
       "type": "http",

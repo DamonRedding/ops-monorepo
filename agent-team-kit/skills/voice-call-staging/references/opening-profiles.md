@@ -2,7 +2,7 @@
 
 The kit ships one opening, the **default**, and the launch gate `G3-opening-lint` enforces it. The two other
 orders below came out of the simulated round tables. Each changes v2's compliance stance, so each is
-**disabled** until the owner decides (merge/decisions.md MERGE-011) and counsel signs the exact wording.
+**disabled** until the owner decides and counsel approves the exact wording in writing.
 
 ## Default (enabled): v2's elements in v2's order, with additions only
 1. "Hi, this is {{AGENT_NAME}}, an AI assistant calling for {{BUSINESS}} about {{PURPOSE_PHRASE}}."
