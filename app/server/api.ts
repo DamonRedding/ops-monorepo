@@ -256,7 +256,8 @@ export function createApi({
           }
           return { status: 200, body: sanitized };
         } catch (e) {
-          return { status: 500, body: { error: (e as Error).message } };
+          console.error("[voice-ops] batch validation failed:", e);
+          return { status: 500, body: { error: "gate check failed; see server log" } };
         }
       }
 
@@ -287,7 +288,8 @@ export function createApi({
           }
           return { status: 200, body: sanitizeAuditReport(report, ranAt) };
         } catch (e) {
-          return { status: 500, body: { error: (e as Error).message } };
+          console.error("[voice-ops] post-call audit failed:", e);
+          return { status: 500, body: { error: "gate check failed; see server log" } };
         }
       }
 
@@ -296,52 +298,39 @@ export function createApi({
 
     /** Launch-gate readiness and read-only kill switch status. */
     async gates(): Promise<{ status: number; body: Partial<GatesOverview> & { error?: string } }> {
-      const gatesPath = join(repoRoot, "voice", "launch-gates.json");
-      const hasRealGates = existsSync(gatesPath);
-
       try {
+        const gatesFn = launchGatesBridge ?? (() => bridge.launchGates());
         const killFn = killSwitchBridge ?? (() => bridge.killSwitch.status());
-        const killSwitch = await killFn();
+        const [report, killSwitch] = await Promise.all([gatesFn(), killFn()]);
 
-        if (launchGatesBridge || hasRealGates) {
-          const gatesFn = launchGatesBridge ?? (() => bridge.launchGates());
-          const report = await gatesFn();
-          if (report.source === "synthetic") {
-            return {
-              status: 200,
-              body: {
-                ...SYNTHETIC_GATES,
-                killSwitch,
-              },
-            };
-          }
-          const results = Array.isArray(report.results) ? report.results : [];
+        if (report.source === "synthetic") {
           return {
             status: 200,
             body: {
-              source: "voice",
-              launch: {
-                ready: Boolean(report.ready),
-                missing: results.filter((g) => g.required && !g.pass).map((g) => g.id),
-                results,
-                gatesSha256: String(report.gates_sha256 ?? ""),
-              },
+              source: "synthetic",
+              launch: SYNTHETIC_GATES.launch,
               killSwitch,
             },
           };
         }
 
-        // No voice/launch-gates.json staged: serve synthetic gate fixtures (never ready), while still
-        // surfacing a real voice/KILL file if present on disk.
+        const results = Array.isArray(report.results) ? report.results : [];
         return {
           status: 200,
           body: {
-            ...SYNTHETIC_GATES,
-            killSwitch: killSwitch.on ? killSwitch : SYNTHETIC_GATES.killSwitch,
+            source: "voice",
+            launch: {
+              ready: Boolean(report.ready),
+              missing: results.filter((g) => g.required && !g.pass).map((g) => g.id),
+              results,
+              gatesSha256: String(report.gates_sha256 ?? ""),
+            },
+            killSwitch,
           },
         };
       } catch (e) {
-        return { status: 500, body: { error: (e as Error).message } };
+        console.error("[voice-ops] gate check failed:", e);
+        return { status: 500, body: { error: "gate check failed; see server log" } };
       }
     },
   };

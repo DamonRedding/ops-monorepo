@@ -25,7 +25,10 @@ export function ValidatorView({
   const [filter, setFilter] = useState<VerdictFilter>("all");
   const [query, setQuery] = useState("");
 
-  const rows = validation?.rows ?? [];
+  // Guard against stale data: never display validation rows belonging to another batch.
+  const activeValidation =
+    validation && validation.batchId === selectedBatchId ? validation : null;
+  const rows = activeValidation?.rows ?? [];
   const passCount = rows.filter((r) => r.pass).length;
   const failCount = rows.length - passCount;
 
@@ -54,7 +57,7 @@ export function ValidatorView({
             Per-row batch validator verdicts by contact ID. Full phone numbers are never shown.
           </p>
         </div>
-        {validation && (
+        {activeValidation && (
           <p className="text-xs font-mono tabular-nums text-slate-500">
             {rows.length} rows · {passCount} pass · {failCount} fail
           </p>
@@ -71,7 +74,7 @@ export function ValidatorView({
               id="validator-batch-select"
               value={selectedBatchId}
               onChange={(e) => onSelectBatch(e.target.value)}
-              className="text-sm font-mono font-medium text-slate-900 bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 focus:outline-none focus:bg-white focus:border-slate-400"
+              className="text-sm font-mono font-medium text-slate-900 bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 focus:bg-white focus:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             >
               {batches.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -81,9 +84,9 @@ export function ValidatorView({
             </select>
           </div>
 
-          {validation?.stagedAt && (
+          {activeValidation?.stagedAt && (
             <span className="text-xs font-mono tabular-nums text-slate-500">
-              Staged {validation.stagedAt.slice(0, 16).replace("T", " ")} UTC
+              Staged {activeValidation.stagedAt.slice(0, 16).replace("T", " ")} UTC
             </span>
           )}
         </div>
@@ -108,14 +111,14 @@ export function ValidatorView({
         />
       )}
 
-      {!loading && !error && validation && rows.length === 0 && (
+      {!loading && !error && activeValidation && rows.length === 0 && (
         <EmptyState
-          title={`No rows in ${validation.batchId}`}
+          title={`No rows in ${activeValidation.batchId}`}
           description="This batch contains a header row only, so there are no contact entries to validate."
         />
       )}
 
-      {!loading && !error && validation && rows.length > 0 && (
+      {!loading && !error && activeValidation && rows.length > 0 && (
         <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
           <div className="px-4 py-3 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="relative flex-1 max-w-xs">
@@ -126,7 +129,7 @@ export function ValidatorView({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Filter by contact ID or rule"
                 aria-label="Filter validator rows"
-                className="w-full pl-9 pr-3 py-1.5 text-sm text-slate-900 bg-slate-50 border border-slate-200 rounded-md placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-slate-400"
+                className="w-full pl-9 pr-3 py-1.5 text-sm text-slate-900 bg-slate-50 border border-slate-200 rounded-md placeholder:text-slate-400 focus:bg-white focus:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
               />
             </div>
 
@@ -141,8 +144,9 @@ export function ValidatorView({
                 <button
                   key={value}
                   type="button"
+                  aria-pressed={filter === value}
                   onClick={() => setFilter(value)}
-                  className={`px-3 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-3 py-1 text-xs font-medium rounded transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 whitespace-nowrap shrink-0 cursor-pointer ${
                     filter === value
                       ? "bg-white text-slate-900 shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
@@ -174,7 +178,7 @@ export function ValidatorView({
                     <th className="py-2.5 px-4 w-16">Row</th>
                     <th className="py-2.5 px-4">Contact ID</th>
                     <th className="py-2.5 px-4 w-28">Result</th>
-                    <th className="py-2.5 px-4">Rule Failures & Warnings</th>
+                    <th className="py-2.5 px-4">Rule Failures &amp; Warnings</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 text-sm">
@@ -198,20 +202,25 @@ export function ValidatorView({
                         </span>
                       </td>
                       <td className="py-3 px-4 text-xs">
-                        {item.fails.length > 0 ? (
-                          <ul className="space-y-1 text-red-800">
-                            {item.fails.map((rule, idx) => (
-                              <li key={idx}>{rule}</li>
-                            ))}
-                          </ul>
-                        ) : item.warns.length > 0 ? (
-                          <ul className="space-y-1 text-amber-800">
-                            {item.warns.map((warn, idx) => (
-                              <li key={idx}>Warning: {warn}</li>
-                            ))}
-                          </ul>
-                        ) : (
+                        {item.fails.length === 0 && item.warns.length === 0 ? (
                           <span className="text-slate-500">All validator checks passed</span>
+                        ) : (
+                          <div className="space-y-1.5">
+                            {item.fails.length > 0 && (
+                              <ul className="space-y-1 text-red-800">
+                                {item.fails.map((rule, idx) => (
+                                  <li key={`fail-${idx}`}>{rule}</li>
+                                ))}
+                              </ul>
+                            )}
+                            {item.warns.length > 0 && (
+                              <ul className="space-y-1 text-amber-800">
+                                {item.warns.map((warn, idx) => (
+                                  <li key={`warn-${idx}`}>Warning: {warn}</li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
                         )}
                       </td>
                     </tr>
