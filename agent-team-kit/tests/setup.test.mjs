@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { KIT } from "./helpers/project.mjs";
-import { V2_FLOOR, floorProblems } from "../skills/voice-call-staging/scripts/check-call-batch.mjs";
+import { V2_FLOOR, floorProblems, dncSyncedAt } from "../skills/voice-call-staging/scripts/check-call-batch.mjs";
 
 const SETUP = join(KIT, "scripts", "setup.mjs");
 const catalog = JSON.parse(readFileSync(join(KIT, "policies", "catalog.json"), "utf8"));
@@ -48,15 +48,85 @@ test("catalog hard window limits match floorProblems (no confirmation can widen 
 });
 
 // ── voice/ folder ──────────────────────────────────────────────────────────────────────────────
-test("creates voice/ from the examples, and never overwrites real data", () => {
+const NEW_FILES = ["consent-ledger.csv", "attempts.csv", "test-numbers.txt", "dnc.txt", "voice-config.json", "launch-gates.json", "counsel/review.md"];
+
+test("creates voice/ (with launch gates and counsel review), and never overwrites real data", () => {
   const root = freshRoot("create");
   mkdirSync(join(root, "voice"));
   writeFileSync(join(root, "voice", "dnc.txt"), "# synced: 2026-11-01\n+15125550177\n");
   const r = run(root, ["--answers", "{}", "--yes"]);
   assert.equal(r.status, 0, r.out);
-  for (const f of ["consent-ledger.csv", "attempts.csv", "test-numbers.txt", "voice-config.json"]) assert.ok(existsSync(join(root, "voice", f)), f);
+  for (const f of NEW_FILES) assert.ok(existsSync(join(root, "voice", f)), f);
   assert.equal(readFileSync(join(root, "voice", "dnc.txt"), "utf8"), "# synced: 2026-11-01\n+15125550177\n");
+  assert.match(r.out, /will create:[\s\S]*voice\/launch-gates\.json[\s\S]*voice\/counsel\/review\.md/i);
+  assert.match(r.out, /\+ voice\/consent-ledger\.csv/);
+  assert.doesNotMatch(r.out, /\+ voice\/dnc\.txt/, "an existing file is not in the plan");
   assert.match(r.out, /kept your voice\/dnc\.txt/i);
+  assert.deepEqual(JSON.parse(readFileSync(join(root, "voice", "launch-gates.json"), "utf8")), JSON.parse(readFileSync(join(KIT, "skills", "voice-call-staging", "assets", "launch-gates.template.json"), "utf8")));
+});
+
+test("writes nothing before the typed y", () => {
+  const root = freshRoot("nothing-before-y");
+  const r = run(root, ["--answers", "{}"], "n\n");
+  assert.match(r.out, /Not saved/);
+  assert.ok(!existsSync(join(root, "voice")), "voice/ was not created");
+});
+
+test("seeds no synthetic data: the new files hold headers and comments only", () => {
+  const root = freshRoot("no-seed");
+  run(root, ["--answers", "{}", "--yes"]);
+  const v = (f) => readFileSync(join(root, "voice", f), "utf8");
+  const numbers = (t) => t.split("\n").filter((l) => /^\+\d/.test(l.trim()));
+  assert.deepEqual(numbers(v("test-numbers.txt")), []);
+  assert.deepEqual(numbers(v("dnc.txt")), []);
+  assert.equal(v("consent-ledger.csv").trim().split("\n").length, 1, "header only");
+  assert.equal(v("attempts.csv").trim().split("\n").length, 1, "header only");
+  assert.match(v("dnc.txt"), /^# synced:/m);
+  assert.equal(dncSyncedAt(v("dnc.txt")), null, "an unsynced placeholder must not count as synced");
+  assert.match(v("dnc.txt"), /replace/i);
+  assert.equal(policy("voice/test-numbers.txt").default.startsWith("Empty"), true);
+});
+
+test("the closing message names launch gates and counsel review as next steps", () => {
+  const root = freshRoot("next-steps");
+  const r = run(root, ["--answers", "{}", "--yes"]);
+  const tail = r.out.split("Saved")[1] ?? "";
+  assert.match(tail, /voice\/launch-gates\.json/);
+  assert.match(tail, /voice\/counsel\/review\.md/);
+  assert.match(tail, /check-launch-gates/);
+});
+
+// ── Your Retell agent ──────────────────────────────────────────────────────────────────────────
+test("asks for the Retell agent and saves valid values", () => {
+  const root = freshRoot("retell");
+  const r = run(root, ["--answers", JSON.stringify({ "retell.agent_id": "agent_3f9a1c", "retell.agent_version": 4, "retell.from_number": "+15125550123" }), "--yes"]);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /Your Retell agent/);
+  assert.deepEqual(config(root).retell, { agent_id: "agent_3f9a1c", agent_version: 4, from_number: "+15125550123" });
+});
+refusedFresh("the placeholder agent id", { "retell.agent_id": "agent_..." }, /agent_/);
+refusedFresh("agent_version latest", { "retell.agent_version": "latest" }, /latest|whole number/);
+refusedFresh("a from number that is not E.164", { "retell.from_number": "512-555-0123" }, /\+1/);
+
+test("recording mode accepts every option the question names", () => {
+  const root = freshRoot("neither");
+  assert.match(policy("opening.recording_mode").question, /neither/);
+  const r = run(root, ["--answers", JSON.stringify({ "opening.recording_mode": "neither" }), "--yes"]);
+  assert.equal(r.status, 0, r.out);
+  assert.equal(config(root).opening.recording_mode, "off");
+});
+
+test("review consequence text does not contradict the new value", () => {
+  const root = freshRoot("consequence");
+  run(root, ["--answers", "{}", "--yes"]);
+  const r = run(root, ["--answers", JSON.stringify({ max_attempts_30d: 2 }), "--yes"]);
+  const review = r.out.split("Review")[1];
+  assert.ok(!/third/.test(review), review);
+});
+
+test("no internal decision ids or version jargon in text he reads", () => {
+  for (const p of catalog.policies) for (const f of ["question", "what_it_does", "over_weeks", "for_people_and_you", "why_this_default", "protects"])
+    assert.ok(!/REPO-\d|\b[Kk]it v\d|\bv[23]\b/.test(p[f] ?? ""), `${p.key}.${f}: ${p[f]}`);
 });
 
 // ── Saving ─────────────────────────────────────────────────────────────────────────────────────
@@ -120,6 +190,15 @@ function refused(name, answers, pattern) {
     assert.equal(readFileSync(join(root, "voice", "voice-config.json"), "utf8"), before, "config untouched");
   });
 }
+function refusedFresh(name, answers, pattern) {
+  test(`refuses ${name}`, () => {
+    const root = freshRoot(`refuse-${name.replace(/\W+/g, "-")}`);
+    const r = run(root, ["--answers", JSON.stringify(answers), "--yes"]);
+    assert.notEqual(r.status, 0, r.out);
+    assert.match(r.out, pattern);
+    assert.ok(!existsSync(join(root, "voice")), "nothing written");
+  });
+}
 refused("a window wider than 09:00-20:00", { window: "08:30-20:00" }, /lawyer[\s\S]*Protects: The people you call/);
 refused("a window outside 08:00-21:00", { window: "07:00-20:00" }, /08:00-21:00/);
 refused("a window that ends before it starts", { window: "18:00-10:00" }, /start before end/i);
@@ -156,7 +235,9 @@ test("fixed items are explained without a prompt; deny rules are printed, home c
   const root = freshRoot("fixed");
   const r = run(root, ["--answers", "{}", "--yes"]);
   for (const p of catalog.policies.filter((x) => x.show === "fixed")) assert.ok(r.out.includes(p.why_this_default), p.key);
-  assert.match(r.out, /Set for you/);
+  assert.match(r.out, /Set for you: Before real calls, the dialer asks/);
+  assert.match(r.out, /You do this: [^\n]*Retell key/);
+  assert.match(r.out, /\/mcp/, "tells him how to see his servers' tool names");
   assert.match(r.out, /\[mcp_servers\.gmail\][\s\S]*disabled_tools = \["send_message", "reply", "forward"\]/);
   assert.match(r.out, /~\/\.codex\/config\.toml/);
   assert.ok(!existsSync(join(r.home, ".codex")), "never writes the user's home config");

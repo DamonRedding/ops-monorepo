@@ -163,3 +163,14 @@ test("Codex example is a user-level config (~/.codex/config.toml)", () => {
   assert.match(codexText.split("\n")[0], /~\/\.codex\/config\.toml/);
   assert.doesNotMatch(codexText, /save as \.codex\/config\.toml/);
 });
+test("CLI: an unlisted server's failure says how to fix it and how to find its tools", () => {
+  const p = put("unlisted-msg.toml", '[mcp_servers.gmail_personal]\ncommand = "gmail-mcp"\n');
+  const r = cli("--gates", TPL, "--codex", p);
+  assert.equal(r.status, 1, r.stdout);
+  const msg = r.stdout.split("\n").filter((l) => /gmail_personal/.test(l) || /^\s{2,}\S/.test(l)).join("\n");
+  assert.match(msg, /server "gmail_personal" isn't listed in core\/gates\.template\.json/);
+  assert.match(msg, /under "servers" with its R2 \(gated\) and R3 \(blocked\) tool names/);
+  assert.match(msg, /"read_only": true if it can't send, dial, publish or pay/);
+  assert.match(msg, /`codex mcp list`/);
+  assert.match(msg, /tool-audit skill/);
+});

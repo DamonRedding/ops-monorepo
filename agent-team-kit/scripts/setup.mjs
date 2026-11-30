@@ -10,7 +10,7 @@
  * check-call-batch.mjs floorProblems(), so setup can never save a config the validator would refuse.
  * Setup only makes rules stricter. It never writes a lawyer's confirmation and never touches ~/.codex.
  */
-import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
@@ -20,10 +20,17 @@ const KIT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ASSETS = join(KIT, "skills", "voice-call-staging", "assets");
 const CATALOG = JSON.parse(readFileSync(join(KIT, "policies", "catalog.json"), "utf8"));
 const GROUPS = Object.entries(CATALOG.groups);
-const EXAMPLE_FILES = [
-  ["consent-ledger.example.csv", "consent-ledger.csv"], ["dnc.example.txt", "dnc.txt"],
-  ["attempts.example.csv", "attempts.csv"], ["test-numbers.example.txt", "test-numbers.txt"],
-  ["voice-config.example.json", "voice-config.json"],
+const asset = (f) => readFileSync(join(ASSETS, f), "utf8");
+const firstLine = (f) => asset(f).split("\n")[0] + "\n";
+const comments = (f) => asset(f).split("\n").filter((l) => l.startsWith("#")).join("\n") + "\n";
+/** Files setup creates when missing. Data files start empty (headers and comments only): no synthetic rows in his voice/. */
+const NEW_FILES = [
+  ["consent-ledger.csv", () => firstLine("consent-ledger.example.csv"), "header only: your source system adds consent records"],
+  ["attempts.csv", () => firstLine("attempts.example.csv"), "header only: the dialer logs attempts here"],
+  ["test-numbers.txt", () => comments("test-numbers.example.txt"), "no numbers: add phones you or your staff own"],
+  ["dnc.txt", () => "# synced: NOT-SYNCED-YET (replace this file with your real do-not-call list and the date you synced it, like '# synced: 2026-12-01')\n# One E.164 number per line\n", "marked not synced: replace it with your real list"],
+  ["launch-gates.json", () => asset("launch-gates.template.json"), "every gate pending: you check and sign each one"],
+  ["counsel/review.md", () => asset("counsel-review.template.md"), "a template your lawyer's review fills in"],
 ];
 
 // ── Catalog helpers ──────────────────────────────────────────────────────────────────────────────
@@ -31,6 +38,7 @@ const EXAMPLE_FILES = [
 const isSetting = (p) => p.show === "ask" && !p.where && !p.key.startsWith("provenance");
 const kindOf = (p) => p.key === "window" ? "window" : Array.isArray(p.default) ? "list"
   : typeof p.default === "number" ? "number" : p.allowed.type === "enum" ? "enum" : "text";
+const isExample = (p, v, example) => /example; replace it/.test(String(p.default)) && same(v, getPath(example, p.key));
 const getPath = (o, path) => path.split(".").reduce((v, k) => v?.[k], o);
 function setPath(o, path, value) {
   const ks = path.split("."); const last = ks.pop();
@@ -51,7 +59,7 @@ export function checkAnswer(p, raw, config) {
   switch (kindOf(p)) {
     case "number": {
       value = typeof raw === "number" ? raw : /^\s*\d+\s*$/.test(String(raw)) ? Number(raw) : NaN;
-      if (!Number.isInteger(value)) return refuse("Type a whole number, like 1.");
+      if (!Number.isInteger(value)) return refuse(`Type a whole number, like ${a.min ?? 1}.${a.note ? ` ${a.note}` : ""}`);
       if (a.min !== undefined && value < a.min) return refuse(`${value} is below the lowest allowed value, ${a.min}.${a.note ? ` ${a.note}` : ""}`);
       if (a.max_without_counsel !== undefined && value > a.max_without_counsel) return refuse(`${value} is above ${a.max_without_counsel}. ${p.floor.rule} ${stricterOnly}`);
       break;
@@ -74,12 +82,14 @@ export function checkAnswer(p, raw, config) {
       break;
     }
     case "enum":
-      value = String(raw).trim();
+      value = String(raw).trim().toLowerCase();
+      value = a.aliases?.[value] ?? value;
       if (!a.options.includes(value)) return refuse(`Pick one of: ${a.options.join(", ")}.`);
       break;
     default:
       value = String(raw).trim();
       if (!value) return refuse("This can't be empty.");
+      if (a.pattern && !new RegExp(a.pattern).test(value)) return refuse(`"${value}" doesn't look right. Type ${a.pattern_hint}.`);
   }
   // Backstop: the validator's own floor, as if no lawyer had confirmed anything. Never weaker than check-call-batch.
   const candidate = structuredClone(config);
@@ -131,7 +141,7 @@ export function explain() {
     const ps = CATALOG.policies.filter((p) => p.group === g && p.show !== "advanced");
     out.push(`## ${title}`, "");
     for (const p of ps.filter((x) => x.show === "ask")) block(p);
-    for (const p of ps.filter((x) => x.show === "fixed")) { out.push("*Set for you, not changeable:*", ""); block(p); }
+    for (const p of ps.filter((x) => x.show === "fixed")) { out.push(p.you_do ? "*You do this (setup can't do it for you):*" : "*Set for you, not changeable:*", ""); block(p); }
   }
   out.push("## Advanced (setup does not ask)", "", "No current job needs these. Set them by hand in `voice/voice-config.json` only if a lawyer asks you to.", "");
   for (const p of CATALOG.policies.filter((x) => x.show === "advanced")) block(p);
@@ -142,15 +152,14 @@ export function explain() {
 const say = (s = "") => process.stdout.write(s + "\n");
 const indent = (label, text) => text && say(`   ${label.padEnd(11)} ${text}`);
 
-function prepareVoice(root) {
-  const voice = join(root, "voice");
-  mkdirSync(voice, { recursive: true });
-  say("Your voice/ folder:");
-  for (const [from, to] of EXAMPLE_FILES) {
-    if (existsSync(join(voice, to))) say(`   kept your voice/${to}`);
-    else { copyFileSync(join(ASSETS, from), join(voice, to)); say(`   created voice/${to} from the example (synthetic data: replace it with your own)`); }
+/** Which files are missing. Nothing is written here: the plan is shown in the review and written only after y. */
+function planVoice(root) {
+  const plan = [];
+  for (const [rel, text, note] of NEW_FILES) {
+    if (existsSync(join(root, "voice", rel))) say(`   kept your voice/${rel}`);
+    else plan.push({ rel, text: text(), note });
   }
-  say();
+  return plan;
 }
 
 function denySnippet() {
@@ -161,6 +170,7 @@ function denySnippet() {
   say("   Setup does not change that file. Use your server names and URLs; keep every disabled_tools line, because");
   say("   that line is what stops your agent from sending.");
   for (const l of lines.join("\n").trim().split("\n")) say(`     ${l}`);
+  say("   If you rename a server, keep its disabled_tools list. To see a server's tool names, run /mcp in Codex.");
   say("   Then check it: node agent-team-kit/scripts/check-tool-gates.mjs --gates tools/gates.json --codex ~/.codex/config.toml");
   say();
 }
@@ -171,7 +181,7 @@ async function main() {
   if (argv.includes("--explain")) return process.stdout.write(explain());
   const root = resolve(opt("root") ?? ".");
   const cfgPath = join(root, "voice", "voice-config.json");
-  if (argv.includes("--hash")) return say(sha256(readFileSync(cfgPath, "utf8")));
+  if (argv.includes("--hash")) { if (!existsSync(cfgPath)) { console.error("No voice/voice-config.json yet. Run setup first."); process.exit(2); } return say(sha256(readFileSync(cfgPath, "utf8"))); }
   const answersArg = opt("answers");
   let answers = null;
   if (answersArg !== undefined) {
@@ -188,12 +198,16 @@ async function main() {
   say("Setup can make a rule stricter. It can't make one looser than its limit: that needs your lawyer's written confirmation.");
   say("This is not legal advice.");
   say();
-  prepareVoice(root);
+  say("Your voice/ folder:");
+  const plan = planVoice(root);
+  const newConfig = !existsSync(cfgPath);
+  if (newConfig) say("   voice/voice-config.json is missing: setup starts from the safe defaults");
+  say();
 
   let config;
-  try { config = JSON.parse(readFileSync(cfgPath, "utf8")); }
+  try { config = JSON.parse(newConfig ? asset("voice-config.example.json") : readFileSync(cfgPath, "utf8")); }
   catch (e) { console.error(`voice/voice-config.json is not valid JSON (${e.message}). Fix it or move it away, then run setup again.`); process.exit(2); }
-  const example = JSON.parse(readFileSync(join(ASSETS, "voice-config.example.json"), "utf8"));
+  const example = JSON.parse(asset("voice-config.example.json"));
 
   const pre = answers ? checkAnswers(answers, config) : { changes: [], errors: [] };
   const given = new Map(pre.changes.map(([p, v]) => [p.key, v]));
@@ -207,7 +221,7 @@ async function main() {
       say(` ${p.question}`);
       const setting = isSetting(p);
       const now = setting ? getPath(next, p.key) : undefined;
-      if (setting) say(`   Now:        ${show(now)}${same(now, getPath(example, p.key)) && /example; replace it/.test(show(p.default)) ? "  (this is the example value: replace it with yours)" : ""}`);
+      if (setting) say(`   Now:        ${show(now)}${isExample(p, now, example) ? "  (this is the example value: replace it with yours)" : ""}`);
       else if (p.where) indent("Where:", p.where);
       indent("Does:", p.what_it_does);
       indent("Over weeks:", p.over_weeks);
@@ -232,7 +246,7 @@ async function main() {
       say();
     }
     for (const p of CATALOG.policies.filter((x) => x.group === g && x.show === "fixed")) {
-      say(` Set for you: ${p.question}`);
+      say(` ${p.you_do ? "You do this:" : "Set for you:"} ${p.question}`);
       indent("Does:", p.what_it_does);
       indent("Why:", p.why_this_default);
       indent("Protects:", p.protects);
@@ -248,16 +262,25 @@ async function main() {
     process.exit(1);
   }
   const changed = CATALOG.policies.filter(isSetting).filter((p) => !same(getPath(config, p.key), getPath(next, p.key)));
-  if (!changed.length) { say("No changes. voice/voice-config.json is as it was, so your lawyer's review (if any) still holds."); return; }
+  if (!changed.length && !plan.length && !newConfig) { say("No changes. voice/voice-config.json is as it was, so your lawyer's review (if any) still holds."); return; }
   for (const p of changed) {
     say(` ${p.key}: ${show(getPath(config, p.key))} → ${show(getPath(next, p.key))}`);
-    indent("Over weeks:", p.over_weeks);
+    indent("Does:", p.what_it_does);
+  }
+  const stillExample = CATALOG.policies.filter(isSetting).filter((p) => isExample(p, getPath(next, p.key), example));
+  if (stillExample.length) say(` Still the example value (replace before real calls): ${stillExample.map((p) => p.key).join(", ")}`);
+  if (plan.length || newConfig) {
+    say(" Will create:");
+    for (const f of plan) say(`   + voice/${f.rel}  (${f.note})`);
+    if (newConfig) say("   + voice/voice-config.json  (your answers above)");
   }
   say();
-  say("Changing a rule changes this file's fingerprint (sha256). A lawyer's review covers one exact fingerprint, so a lawyer");
-  say("must confirm the new rules before any real call. Until then the dialer refuses, and changed rules are marked 'owner-set'.");
-  const ok = argv.includes("--yes") || /^y(es)?$/i.test((await ask("Save these changes to voice/voice-config.json? Type y to save: ")) ?? "");
-  if (!ok) { say("Not saved. Nothing changed."); return; }
+  if (changed.length) {
+    say("Changing a rule changes this file's fingerprint (sha256). A lawyer's review covers one exact fingerprint, so a lawyer");
+    say("must confirm the new rules before any real call. Until then the dialer refuses, and changed rules are marked 'owner-set'.");
+  }
+  const ok = argv.includes("--yes") || /^y(es)?$/i.test((await ask("Save? Type y to write these files, anything else to cancel: ")) ?? "");
+  if (!ok) { say("Not saved. Nothing was written."); return; }
 
   const today = new Date().toISOString().slice(0, 10);
   for (const p of changed) {
@@ -266,14 +289,19 @@ async function main() {
     next.provenance ??= {};
     next.provenance[p.key] = { source: "owner-set", ref: `changed with setup.mjs on ${today}; a lawyer has not confirmed this value`, ...(prev ? { previous: prev } : {}) };
   }
+  for (const f of plan) { mkdirSync(dirname(join(root, "voice", f.rel)), { recursive: true }); writeFileSync(join(root, "voice", f.rel), f.text); }
   const text = JSON.stringify(next, null, 2) + "\n";
-  writeFileSync(cfgPath, text);
-  say(`Saved voice/voice-config.json. New sha256: ${sha256(text)}`);
-  say("To get back to ready:");
-  say("   1. Send the file to your lawyer. Get their confirmation in writing.");
-  say("   2. Record it yourself in voice/voice-config.json: for each confirmed rule, provenance.<rule> = {\"source\": \"counsel-confirmed\", \"ref\": \"<letter and date>\"}.");
-  say("   3. That edit changes the fingerprint again. Get the final one with: node agent-team-kit/scripts/setup.mjs --hash");
-  say("      Put it in voice/counsel/review.md as voice_config_sha256, then run check-launch-gates.mjs.");
+  if (changed.length || newConfig) writeFileSync(cfgPath, text);
+  say(`Saved. voice/voice-config.json sha256: ${sha256(readFileSync(cfgPath, "utf8"))}`);
+  say("Next steps toward READY:");
+  say("   1. Replace the empty voice/dnc.txt, consent-ledger.csv and test-numbers.txt with your real data, and any example values above.");
+  say("   2. In voice/launch-gates.json, check each gate yourself, then sign it: status pass, your name, the date, and its evidence file.");
+  say("   3. Your lawyer confirms your rules in writing. Record each one yourself in voice/voice-config.json:");
+  say("      provenance.<rule> = {\"source\": \"counsel-confirmed\", \"ref\": \"<letter and date>\"}. That is the last edit to the file.");
+  say("   4. Show your lawyer that final file. Fill in voice/counsel/review.md with their details and the file's fingerprint");
+  say("      (node agent-team-kit/scripts/setup.mjs --hash) as voice_config_sha256. Any later edit means a new review.");
+  say("   5. Run: node agent-team-kit/skills/voice-call-staging/scripts/check-launch-gates.mjs --gates voice/launch-gates.json");
+  say("      It must print READY before the dialer will place a real call.");
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

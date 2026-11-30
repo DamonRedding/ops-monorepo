@@ -17,8 +17,10 @@
 
 3. **Set your policies.** Run `node agent-team-kit/scripts/setup.mjs`. It asks about calling hours, attempt
    limits, call purposes and consent. It explains each choice and what it causes. It refuses any value that is
-   looser than the safety floor. It creates `voice/` and writes your answers to `voice/voice-config.json`. To
-   change a policy later, run it again. Each policy is explained once, in
+   looser than the safety floor. It also asks for your Retell agent. Nothing is saved until you review it and
+   type `y`. Then it writes `voice/voice-config.json`, creates empty data files for your own consent records and
+   do-not-call list, and creates your launch gates and lawyer-review template. It ends with your next steps to
+   READY. To change a policy later, run it again. Each policy is explained once, in
    [`agent-team-kit/policies/POLICIES.md`](agent-team-kit/policies/POLICIES.md).
 
 4. **Block send and dial tools for Codex.** Make two Retell keys (Retell → Settings → API Keys → Restrict

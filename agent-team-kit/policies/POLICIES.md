@@ -26,11 +26,11 @@ Nothing here is legal advice. Where a policy points to a law, confirm it with a 
 
 **Where does your do-not-call list come from, and who adds people who say stop?**
 
-- **Safe default:** `Required file with a '# synced: YYYY-MM-DD' line. Numbers are only ever added.`
+- **Safe default:** `Setup creates it empty, marked not synced, so no marketing call passes until you replace it with your real list and its sync date. Numbers are only ever added.`
 - **Where:** voice/dnc.txt (a list, not a config value)
 - **What it does:** Any number on the list fails the check. A missing file is an error, not an empty list.
 - **Over weeks:** The list grows. If anyone rebuilds it from scratch and a number goes missing, the dialer refuses to dial until the number is back.
-- **For your customers, reputation, legal exposure and trust:** A person who said stop never hears from your agent again. A call to a number on a do-not-call list can carry a penalty per call (a pointer from kit decision REPO-002; confirm the amount with a lawyer).
+- **For your customers, reputation, legal exposure and trust:** A person who said stop never hears from your agent again. A call to a number on a do-not-call list can carry a penalty per call (confirm the amount with a lawyer).
 - **Why this default:** Fail closed: no list means no calls.
 - **Protects:** People who opted out; you, from repeat-call complaints.
 - **Limit:** The file must exist, must carry a sync date, and may only grow.
@@ -53,7 +53,7 @@ Nothing here is legal advice. Where a policy points to a law, confirm it with a 
 
 **Which phone numbers may your agent call for tests? List only phones that you or your staff own.**
 
-- **Safe default:** `Empty. You add your own numbers.`
+- **Safe default:** `Empty. Setup creates the file with no numbers; you add phones you own.`
 - **Where:** voice/test-numbers.txt
 - **What it does:** Test calls may go only to these numbers. A test number in a real batch fails.
 - **Over weeks:** You test each new script version here first, before any customer hears it.
@@ -73,7 +73,7 @@ Nothing here is legal advice. Where a policy points to a law, confirm it with a 
 - **What it does:** A row scheduled outside the window fails. The dialer also checks the window at the moment of each dial.
 - **Over weeks:** A narrower window means fewer rows pass each run. The time zone in each row decides the local hour, so a wrong time zone in your CRM calls someone at the wrong hour.
 - **For your customers, reputation, legal exposure and trust:** Nobody gets a call at dinner or at night. 09:00-20:00 is stricter than the 8 a.m. to 9 p.m. federal solicitation window (47 CFR 64.1200(c)(1)). Some states are narrower; confirm with a lawyer.
-- **Why this default:** Kit v2 house rule. Narrower is always allowed.
+- **Why this default:** A kit house rule, stricter than the federal window. Narrower is always allowed.
 - **Protects:** The people you call.
 - **Limit:** Nothing can go outside 08:00-21:00, even with a lawyer's confirmation. Wider than 09:00-20:00 needs a lawyer's written confirmation.
 - **Note:** The end time is not included: a call at 20:00 fails.
@@ -87,7 +87,7 @@ Nothing here is legal advice. Where a policy points to a law, confirm it with a 
 - **What it does:** A row fails if the number already got this many calls in the 24 hours before the scheduled time. Unanswered calls count.
 - **Over weeks:** A reminder and a discovery call to the same person share this limit. If you call to remind, you cannot call again that day.
 - **For your customers, reputation, legal exposure and trust:** Nobody feels chased. Repeat calls are the most common reason people report a caller. This is a kit house rule, not a quote of the law.
-- **Why this default:** Kit v2 house rule.
+- **Why this default:** A kit house rule: one call a day is enough to reach someone without chasing them.
 - **Protects:** The people you call; your reputation.
 - **Limit:** Values above 1 are a config error unless a lawyer confirmed them in writing.
 - **Note:** 0 blocks every call, because every number already has 0 or more attempts.
@@ -99,9 +99,9 @@ Nothing here is legal advice. Where a policy points to a law, confirm it with a 
 
 - **Safe default:** `3`
 - **What it does:** A row fails if the number already got this many calls in the 30 days before the scheduled time. Unanswered calls count.
-- **Over weeks:** A customer who books every week needs 4 or 5 reminders a month. After the third, the fourth reminder fails. To call them more often, a lawyer must confirm a higher number, or you remind them by another channel.
+- **Over weeks:** A customer who books every week needs 4 or 5 reminders a month. Once the limit is reached, the next reminder fails. To call them more often, a lawyer must confirm a higher number, or you remind them by another channel.
 - **For your customers, reputation, legal exposure and trust:** A lead who never answers gets at most 3 tries a month, then rest. This is a kit house rule; confirm with a lawyer before you raise it.
-- **Why this default:** Kit v2 house rule.
+- **Why this default:** A kit house rule: a few tries a month, then rest.
 - **Protects:** The people you call; your reputation.
 - **Limit:** Values above 3 are a config error unless a lawyer confirmed them in writing.
 - **Checked by:** check-call-batch.mjs (floor; attempt count); dispatch-batch.mjs (re-check at dial time); audit-calls.mjs.
@@ -116,7 +116,7 @@ Nothing here is legal advice. Where a policy points to a law, confirm it with a 
 - **What it does:** A row of a listed call type passes only if its consent row has consent_type 'written'.
 - **Over weeks:** Discovery calls are probably marketing. When unsure, the kit labels a call marketing. So your web form must capture written consent that names AI voice calls from your business. Old leads without that wording fail.
 - **For your customers, reputation, legal exposure and trust:** Only people who agreed in writing get sales-type AI calls. The kit reads the TCPA as requiring prior express written consent for telemarketing calls with an artificial voice (FCC ruling, Feb 2024; 47 CFR 64.1200(a)(2)). That is a pointer, not advice. Confirm with a lawyer, including your form wording.
-- **Why this default:** Kit v2 reading of the TCPA.
+- **Why this default:** The kit's reading of the TCPA, a pointer for your lawyer to confirm.
 - **Protects:** The people you call; you, from per-call liability.
 - **Limit:** 'marketing' must stay on the list unless a lawyer confirmed otherwise in writing. Adding 'informational' is stricter and always allowed.
 - **Checked by:** check-call-batch.mjs (floor; per-row consent_type); audit-calls.mjs.
@@ -125,12 +125,12 @@ Nothing here is legal advice. Where a policy points to a law, confirm it with a 
 
 **Where do you record that a person agreed to AI calls? Each record needs: AI voice yes, the purposes, the source, the evidence, and the time.**
 
-- **Safe default:** `Required. No record means no call.`
+- **Safe default:** `Setup creates it with the header only. No record means no call.`
 - **Where:** voice/consent-ledger.csv (records, written by your source system)
 - **What it does:** A row passes only with a record that covers AI voice and the purpose, with source, evidence and time. One revocation for the phone or the contact blocks the number, unless they agreed again later.
 - **Over weeks:** Opt-outs from calls become revocations here. Agents may add revocations but never add consent. If a consent record changes after a batch is prepared, the dialer refuses that batch.
 - **For your customers, reputation, legal exposure and trust:** A person who says stop on one call is safe from all AI calls. You can show, record by record, why each call was allowed. Confirm with a lawyer what evidence your records must keep.
-- **Why this default:** Kit v2 house rule 1: consent ledger first.
+- **Why this default:** A kit house rule: no record of consent, no call.
 - **Protects:** The people you call; you, with a record you can show.
 - **Limit:** No call without a covering record; any revocation blocks the number.
 - **Checked by:** check-call-batch.mjs (consent checks); dispatch-batch.mjs (consent unchanged since prepared; re-check at dial time).
@@ -158,7 +158,7 @@ Nothing here is legal advice. Where a policy points to a law, confirm it with a 
 - **What it does:** The opening lint fails any script whose first sentence does not name the business.
 - **Over weeks:** If you rename the business, every script must change too, and the lawyer's review must cover the new config.
 - **For your customers, reputation, legal exposure and trust:** People know who is calling before anything else. Calls must identify the caller (47 CFR 64.1200 as a pointer; confirm with a lawyer). A name that reveals something private (a clinic type, a debt service) needs a lawyer's review first.
-- **Why this default:** Kit v2 house rule 2: disclosure in the first sentence.
+- **Why this default:** A kit house rule: say who is calling in the first sentence.
 - **Protects:** The people you call.
 - **Limit:** Required in the first sentence.
 - **Checked by:** check-launch-gates.mjs (opening lint); audit-calls.mjs.
@@ -178,7 +178,7 @@ Nothing here is legal advice. Where a policy points to a law, confirm it with a 
 
 ### `opening.recording_mode`
 
-**Does Retell record your calls, transcribe them, or neither? Pick the one that matches your Retell settings.**
+**Does Retell record your calls, only transcribe them, or neither? Type recorded, transcribed or off (neither), to match your Retell settings.**
 
 - **Safe default:** `transcribed`
 - **What it does:** The opening must announce what this says. 'transcribed' needs the word transcribed; 'recorded' needs recorded. The question to continue must name it.
@@ -197,7 +197,7 @@ Nothing here is legal advice. Where a policy points to a law, confirm it with a 
 - **What it does:** The opening lint fails a script that never gives this number. The agent gives it on every ending.
 - **Over weeks:** People call it to opt out or to ask a question. If nobody answers it, opt-outs and complaints pile up unheard.
 - **For your customers, reputation, legal exposure and trust:** Every caller has a human path. An unanswered line turns a small issue into a complaint. Log every opt-out from this line in the ledger and the DNC list the same day.
-- **Why this default:** Kit v2 house rule 5 (a human path) and v3 (a callback number on every ending).
+- **Why this default:** A kit house rule: every call ends with a way to reach a person.
 - **Protects:** The people you call; your reputation.
 - **Limit:** Required in every approved script.
 - **Checked by:** check-launch-gates.mjs (number appears in the script).
@@ -221,7 +221,7 @@ Nothing here is legal advice. Where a policy points to a law, confirm it with a 
 
 **Before your first real call: have you checked each launch gate and signed it with your name and the date?**
 
-- **Safe default:** `Every gate 'pending'.`
+- **Safe default:** `Setup copies the template to voice/launch-gates.json, and the counsel-review template to voice/counsel/review.md. Every gate starts 'pending'.`
 - **Where:** voice/launch-gates.json (status, signed_by, signed_at per gate)
 - **What it does:** The dialer refuses until the gate check reports READY: consent evidence, DNC sync, opt-out test, scoped key, script approval, opening lint, recording match.
 - **Over weeks:** Agents draft the evidence files. You read them and sign. A new script or a config change can send gates back to pending.
@@ -239,7 +239,7 @@ Nothing here is legal advice. Where a policy points to a law, confirm it with a 
 - **What it does:** After this many dials in one run, the dialer skips the rest of the rows and lists them.
 - **Over weeks:** A big list takes several runs. Each run asks for your y again and re-checks every row.
 - **For your customers, reputation, legal exposure and trust:** If a script goes wrong, at most this many people hear it before you can stop and look. A higher cap saves time but makes a mistake bigger. This is an operational cap, not a legal one.
-- **Why this default:** Kit v3 pilot value: small enough to review one run's calls by hand.
+- **Why this default:** A starting value small enough to review one run's calls by hand.
 - **Protects:** The people you call; your reputation.
 - **Limit:** None in code. Turning it on only adds failures.
 - **Note:** 0 places no calls.
@@ -275,21 +275,63 @@ Nothing here is legal advice. Where a policy points to a law, confirm it with a 
 - **Limit:** Cannot be turned off from the config.
 - **Checked by:** dispatch-batch.mjs (confirmLive; agent session detected).
 
-*Set for you, not changeable:*
+*You do this (setup can't do it for you):*
 
 ### `agent_key_scope`
 
-**Does the Retell key your coding agent uses have Call set to No Access? Is your dialing key kept only in your password manager?**
+**Give your coding agent a Retell key with Call set to No Access, and keep your dialing key only in your password manager.**
 
 - **Safe default:** `Agent key: Restrict permissions on, Call = No Access. Dialing key: never on disk in the repo.`
 - **Where:** your Retell dashboard (API key settings) and .codex/config.toml
 - **What it does:** Retell itself refuses any call made with the agent key. Send tools for Gmail and Twenty are denied in the agent config.
 - **Over weeks:** If you ever give Codex the dialing key, every other check can be skipped. Keep the two keys apart.
 - **For your customers, reputation, legal exposure and trust:** Your agent cannot dial or send by mistake. This is the main reason you can trust it with the prep work.
-- **Why this default:** REPO-003 and REPO-004.
+- **Why this default:** If your coding agent cannot dial or send, a mistake in its work cannot reach a real person. Only you hold the dialing key.
 - **Protects:** The people you call; you.
 - **Limit:** Not changeable inside the kit.
 - **Checked by:** Retell (key permissions); check-tool-gates.mjs (deny rules); launch gate G1-retell-key-scoped (attest).
+
+## Your Retell agent
+
+### `retell.agent_id`
+
+**Which Retell agent places your calls? Copy its id from the Retell dashboard (it starts with agent_).**
+
+- **Safe default:** `agent_... (example; replace it)`
+- **What it does:** The dialer asks Retell to use this agent for every call.
+- **Over weeks:** Set once. If you build a new agent in Retell, put its id here and test it before real calls.
+- **For your customers, reputation, legal exposure and trust:** The wrong agent means the wrong words reach your customers. Test calls show which agent answers.
+- **Why this default:** There is no safe default: only you know your agent's id.
+- **Protects:** The people you call; your reputation.
+- **Limit:** None in code. Turning it on only adds failures.
+- **Checked by:** retell-adapter.mjs checkSettings() (must be set).
+
+### `retell.agent_version`
+
+**Which version of that agent did you test and approve? Type its version number from Retell.**
+
+- **Safe default:** `0`
+- **What it does:** Every call uses exactly this version of the agent.
+- **Over weeks:** When you publish a new version in Retell, calls keep using this one until you test the new one and change this number.
+- **For your customers, reputation, legal exposure and trust:** Customers hear only the version you tested. A change made in the Retell dashboard does not go live by accident.
+- **Why this default:** 0 is a placeholder. Use the version you tested.
+- **Protects:** The people you call; your trust in the agent.
+- **Limit:** Must be a pinned version number, never 'latest'.
+- **Note:** Never 'latest': a pinned number means an edit in Retell cannot reach customers before you test it.
+- **Checked by:** retell-adapter.mjs checkSettings().
+
+### `retell.from_number`
+
+**Which of your Retell phone numbers do calls come from? Type it with + and the country code, like +15125550100.**
+
+- **Safe default:** `+15125550100 (example; replace it)`
+- **What it does:** People see this number when your agent calls.
+- **Over weeks:** People call it back. Make sure a call back reaches your business, or forward it to your callback number.
+- **For your customers, reputation, legal exposure and trust:** A number people recognize gets answered and trusted. A number nobody answers when they call back looks like a robocaller.
+- **Why this default:** There is no safe default: it must be a number you own in Retell.
+- **Protects:** The people you call; your reputation.
+- **Limit:** None in code. Turning it on only adds failures.
+- **Checked by:** retell-adapter.mjs checkSettings() (must be set).
 
 ## Advanced (setup does not ask)
 

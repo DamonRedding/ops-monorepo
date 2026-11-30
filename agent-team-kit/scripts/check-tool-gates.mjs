@@ -69,8 +69,11 @@ export function dialKeyNames(server) {
 }
 
 /** Gaps 2 and 3 for a map of configured servers. */
-function serverGaps(servers, gates) {
-  const out = unlistedServers(Object.keys(servers), gates).map((n) => `server "${n}" is not listed in the gates file (list its R2/R3 tools, or "read_only": true)`);
+function serverGaps(servers, gates, gatesPath = "tools/gates.json") {
+  const out = unlistedServers(Object.keys(servers), gates).map((n) =>
+    `server "${n}" isn't listed in ${gatesPath}, so this check can't tell what it can do.\n` +
+    `    Fix: list it under "servers" with its R2 (gated) and R3 (blocked) tool names, or "read_only": true if it can't send, dial, publish or pay.\n` +
+    `    To see its tools: run \`codex mcp list\`, or ask the agent to run the tool-audit skill.`);
   for (const [n, cfg] of Object.entries(servers)) for (const k of dialKeyNames(cfg)) out.push(`server "${n}" references ${k}, a dialing credential; agent sessions use RETELL_READ_KEY, the dialing key stays with the owner`);
   return out;
 }
@@ -83,15 +86,16 @@ function load(path, toml) {
 }
 
 function main() {
-  const gates = load(args("gates")[0] ?? "tools/gates.json");
+  const gatesPath = args("gates")[0] ?? "tools/gates.json";
+  const gates = load(gatesPath);
   const claude = (p) => {
     const c = load(p);
     const deny = c.permissions || !c.mcpServers ? claudeGaps(c, gates).map((n) => `${n} is not denied (add it to permissions.deny)`) : [];
-    return [...deny, ...serverGaps(c.mcpServers ?? {}, gates)];
+    return [...deny, ...serverGaps(c.mcpServers ?? {}, gates, gatesPath)];
   };
   const codex = (p) => {
     const c = load(p, true);
-    return [...codexGaps(c, gates).map((n) => `${n} is reachable (add it to that server's disabled_tools)`), ...serverGaps(c.mcp_servers ?? {}, gates)];
+    return [...codexGaps(c, gates).map((n) => `${n} is reachable (add it to that server's disabled_tools)`), ...serverGaps(c.mcp_servers ?? {}, gates, gatesPath)];
   };
   const checks = [...args("claude").map((p) => [p, claude(p)]), ...args("codex").map((p) => [p, codex(p)])];
   if (!checks.length) { console.error("nothing to check: pass --claude and/or --codex"); process.exit(2); }
