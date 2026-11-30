@@ -1,0 +1,24 @@
+{
+  "question": "{{ONE SENTENCE: the decision the table must make}}",
+  "subquestions": [
+    "{{Q1: a fork with named options, e.g. 'Who dials: (a) owner by hand per batch, (b) ...'}}",
+    "{{Q2}}",
+    "{{Q3}}"
+  ],
+  "evidence": [
+    "{{path/to/evidence-file-1.md}}",
+    "{{path/to/evidence-file-2.csv}}"
+  ],
+  "constraints": [
+    "No agent session dials a real person, publishes an agent, sends messages or moves money.",
+    "Anything that weakens a safety gate or changes the compliance stance goes to the owner as a decision.",
+    "{{project-specific fixed constraint}}"
+  ],
+  "seats": [
+    { "key": "compliance", "title": "Compliance reviewer (simulated, not counsel)", "lens": "Weighs per-call legal exposure, consent provenance, disclosure and recording rules; prefers the conservative default when exposure is asymmetric." },
+    { "key": "engineer", "title": "Reliability engineer", "lens": "Cares whether each rule is enforced in code or config rather than prose, and whether it can be tested." },
+    { "key": "operator", "title": "The person who will run this every week", "lens": "Argues against anything that won't get used, and for the smallest set of steps that keeps people safe and the work moving." },
+    { "key": "skeptic", "title": "Revenue skeptic", "lens": "Asks what the result will and won't prove, and what it costs per verified outcome; distrusts vendor numbers." }
+  ],
+  "out_dir": "audit/{{lane}}/roundtable-{{slug}}"
+}

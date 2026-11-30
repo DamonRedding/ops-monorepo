@@ -1,0 +1,6 @@
+contact_id,phone,timezone,purpose,call_type,scheduled_at,script_id
+C-001,+15125550101,America/Chicago,discovery-call,marketing,2026-12-01T16:00:00Z,S-discovery-v2
+C-002,+15125550102,America/Chicago,appointment-reminder,informational,2026-12-01T15:30:00Z,S-reminder-v1
+C-003,+15125550103,America/Chicago,discovery-call,marketing,2026-12-01T16:30:00Z,S-discovery-v2
+C-004,+15125550104,America/Chicago,discovery-call,marketing,2026-12-01T17:00:00Z,S-discovery-v2
+C-005,+15125550105,America/Chicago,discovery-call,marketing,2026-12-02T03:00:00Z,S-discovery-v2

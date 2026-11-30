@@ -1,0 +1,16 @@
+{
+  "lane": "{{LANE_SLUG}}",
+  "wave": 1,
+  "updated": "{{DATE}}",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "Phase-0 tool audit",
+      "owner": "lead",
+      "status": "pending",
+      "artifact": "tools/registry.md",
+      "done_when": "registry lists every installed skill and connected tool, each confirmed by listing or calling it",
+      "blocked_by": []
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+# Required checks for main. In GitHub: Settings → Branches → protect main → require these status checks and a PR.
+name: guards
+on:
+  pull_request:
+  push:
+    branches: [main, ai-studio]
+permissions:
+  contents: read
+jobs:
+  app-boundary:
+    name: app boundary (no dial / send / publish / pay / keys in the browser)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }   # runs the server's TypeScript tests directly
+      - run: node --test tools/tests/*.test.mjs
+      - run: node tools/check-app-boundary.mjs .
+      - name: integration adapters (read-only Retell gateway, gates bridge)
+        run: node --test server/integrations/*.test.ts
+  protected-paths:
+    name: ai-studio changes app files only
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: node tools/check-protected-paths.mjs --base origin/${{ github.base_ref }} --head HEAD
+  kit:
+    name: lane kit selftest and gate lint
+    runs-on: ubuntu-latest
+    env: { CI: "true" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: agent-team-kit/scripts/selftest.sh --quick
+      - name: decisions have dissent and reopen conditions
+        run: node agent-team-kit/scripts/check-decisions.mjs docs --prefixes REPO
+      - name: no dangerous tool reachable from agent sessions
+        run: |
+          [ -f tools/gates.json ] || { echo "tools/gates.json missing"; exit 1; }
+          args="--gates tools/gates.json"
+          [ -f .codex/config.toml ] && args="$args --codex .codex/config.toml"
+          [ -f .claude/settings.json ] && args="$args --claude .claude/settings.json"
+          [ -f .mcp.json ] && args="$args --claude-mcp .mcp.json"
+          if [ "$args" = "--gates tools/gates.json" ]; then echo "no agent config yet"; else node agent-team-kit/scripts/check-tool-gates.mjs $args; fi

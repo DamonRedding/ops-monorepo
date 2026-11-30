@@ -1,0 +1,3 @@
+# Numbers agents may test-call (owner's own phones / team phones that agreed). One E.164 per line.
+# Test calls still need a human approval prompt per call, in the voice-test profile only.
++15125550199

@@ -1,0 +1,12 @@
+{
+  "$comment": "Save as .mcp.json. The Retell key here is the scoped agent key (Call = No Access). Never the owner's dialing key.",
+  "mcpServers": {
+    "retell": {
+      "type": "http",
+      "url": "https://mcp.retellai.com",
+      "headers": {
+        "Authorization": "Bearer ${RETELL_AGENT_API_KEY}"
+      }
+    }
+  }
+}

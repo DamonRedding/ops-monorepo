@@ -1,0 +1,5 @@
+phone,contact_id,consent_type,covers_ai_voice,purposes,captured_at,source,evidence,revoked_at
++15125550101,C-001,written,yes,discovery-call;appointment-reminder,2026-11-02T15:04:00Z,web form /book-a-call v3,forms/2026-11-02-C001.json,
++15125550102,C-002,express,yes,appointment-reminder,2026-11-05T18:20:00Z,booked by phone; recorded verbal consent,calls/2026-11-05-C002.txt,
++15125550103,C-003,written,no,discovery-call,2026-10-20T12:00:00Z,web form v2 (no AI-voice language),forms/2026-10-20-C003.json,
++15125550104,C-004,written,yes,discovery-call,2026-10-01T12:00:00Z,web form v3,forms/2026-10-01-C004.json,2026-11-10T09:00:00Z

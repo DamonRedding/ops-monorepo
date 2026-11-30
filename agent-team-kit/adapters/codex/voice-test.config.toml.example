@@ -1,0 +1,22 @@
+# Test-call profile → save as $CODEX_HOME/voice-test.config.toml (default CODEX_HOME is ~/.codex).
+# Start the session with:  codex --profile voice-test
+# Codex layers this file over your user config.toml for that session only (the --profile flag in the
+# openai/codex source: "Layer $CODEX_HOME/<name>.config.toml on top of the base user config").
+# The project's .codex/config.toml still applies and outranks this file, which is why the main `retell`
+# server there uses a key that can't place calls and this file adds a separately named `retell_test` server.
+#
+# Lint:  node scripts/check-tool-gates.mjs --gates tools/gates.json --codex-profile ~/.codex/voice-test.config.toml
+
+approval_policy = "on-request"
+
+[mcp_servers.retell_test]
+url = "https://mcp.retellai.com"
+bearer_token_env_var = "RETELL_TEST_API_KEY"   # a SEPARATE scoped key with Call = Edit (it can place calls), used only in
+                                               # this session. Retell doesn't limit a key to verified numbers, so the
+                                               # per-call prompt below and voice-guard's test-number check are the gate.
+                                               # Unset it in your shell when you're done testing.
+enabled_tools = ["list_api_endpoints", "get_api_endpoint_schema", "invoke_api_endpoint"]
+default_tools_approval_mode = "prompt"
+
+[mcp_servers.retell_test.tools.invoke_api_endpoint]
+approval_mode = "prompt"   # a person approves every call; voice-guard allows only createPhoneCall to a listed test number

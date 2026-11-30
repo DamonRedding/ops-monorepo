@@ -1,0 +1,23 @@
+# dependencies and builds
+node_modules/
+dist/
+build/
+.vite/
+# secrets: keys live in AI Studio's Secrets panel, Cloud Run secrets, or the owner zone; never in the repo
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+dial_key
+# personal data (phone numbers, transcripts): kept in the main checkout only, never committed
+voice/consent-ledger.csv
+voice/attempts.csv
+voice/dnc.txt
+voice/batches/
+voice/vendor/calls.json
+voice/results/
+# local tooling
+.worktrees/
+agent-team-kit/tests/.tmp/
+.DS_Store

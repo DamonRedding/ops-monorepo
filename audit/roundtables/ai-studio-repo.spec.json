@@ -1,0 +1,30 @@
+{
+  "question": "How should this one private GitHub repository be set up so that Google AI Studio can build the full-stack GUI and its integrations as well as possible, without the app ever becoming a way around the safety gates (dialing, sending, publishing, payments)?",
+  "subquestions": [
+    "Repo shape. (a) one repo, the app at the repo root (AI Studio's assumption), the kit, gates and voice data in folders beside it, AI Studio connected only to an `ai-studio` branch, changes reaching `main` by owner-merged PR with CI checks on protected paths; (b) one repo with the app in an /app subfolder (undocumented in AI Studio); (c) two repos. The owner has said: one repo holds everything.",
+    "What may the GUI do near the gates? It can read (launch-gate status, batch validation, Retell parity, call audit, ledger summaries) and stage (draft batches, draft script changes). May it start an approval, show an 'approve' button, generate an approval file for the owner to sign, trigger the kill switch, or trigger audits? Where exactly is the line?",
+    "How does AI Studio get its rules, given it reads no instruction files from the repo: what goes in its system-instructions panel, what goes in the repo (brief, API contract, design notes), and what must it never touch?",
+    "Credentials and deployment: which keys the app's server may hold (and with which Retell permissions), auth for a one-owner console, and who deploys (AI Studio publishes to Cloud Run).",
+    "The first slice to build in AI Studio to get the most out of it, and how to verify each AI Studio push given that its sync is reported unreliable."
+  ],
+  "evidence": [
+    "docs/ai-studio/research-2026-11.md",
+    "tools/app-boundary.json",
+    "agent-team-kit/skills/voice-call-staging/SKILL.md",
+    "agent-team-kit/core/gates.template.json",
+    "agent-team-kit/README.md"
+  ],
+  "constraints": [
+    "The repo is private and holds nothing personal or secret.",
+    "The GUI and its integrations never get a way around the existing safety gates: no dialing, sending, publishing or payments from the app; dispatch stays in the owner zone behind the owner's signature.",
+    "One repository holds everything, including the GUI (the owner's decision).",
+    "Anything only the owner can do (creating the GitHub repo, AI Studio sign-in, keys, billing) is a checklist item for the owner."
+  ],
+  "seats": [
+    { "key": "security", "title": "Application security reviewer (simulated)", "lens": "Assume AI Studio will generate plausible but unsafe code and may force-push. Find every path from the GUI to a call, a message, a publish or a payment, and every place a key could reach the browser." },
+    { "key": "builder", "title": "Full-stack engineer who ships with Google AI Studio daily", "lens": "Get the most out of AI Studio: what it does well, what breaks its sync, how to phrase instructions it follows, what repo layout it handles, how to keep it productive inside the constraints." },
+    { "key": "owner", "title": "The solo owner-operator who will run this every week", "lens": "Argue for the smallest setup you'll actually keep up, and for a GUI that saves you real time on calls, batches and reviews; push back on ceremony that won't survive a busy week." },
+    { "key": "compliance", "title": "Compliance reviewer (simulated, not counsel)", "lens": "Personal data (phone numbers, transcripts) in a GUI, its logs and its database; consent and opt-out handling; what the GUI must never present as approved or compliant." }
+  ],
+  "out_dir": "audit/roundtables/ai-studio-repo"
+}

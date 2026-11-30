@@ -1,0 +1,24 @@
+{
+  "_note": "House rules for check-call-batch.mjs and dispatch-batch.mjs. Stricter than federal minimums on purpose. Every threshold carries a provenance entry; dispatch-batch.mjs refuses until each rule in force is counsel-confirmed with a reference. See references/thresholds.md.",
+  "window": { "start": "09:00", "end": "20:00" },
+  "max_attempts_24h": 1,
+  "max_attempts_30d": 3,
+  "written_consent_required_for": ["marketing"],
+  "allowed_purposes": ["discovery-call", "appointment-reminder"],
+  "approved_scripts": ["S-discovery-v2", "S-reminder-v1"],
+  "dnc_max_age_days": 31,
+  "dispatch": { "max_dials_per_run": 25 },
+  "opening": {
+    "business_name": "Tidewater",
+    "purpose_phrases": ["the discovery call you asked for", "your appointment"],
+    "recording_mode": "transcribed",
+    "callback_number": "+1 512 555 0100"
+  },
+  "provenance": {
+    "window": { "source": "pilot-default", "ref": "kit v2: 09:00-20:00 callee-local, stricter than the 8 a.m.-9 p.m. solicitation window in 47 CFR 64.1200(c)(1); some states are narrower" },
+    "max_attempts_24h": { "source": "pilot-default", "ref": "kit v2 house rule" },
+    "max_attempts_30d": { "source": "pilot-default", "ref": "kit v2 house rule" },
+    "dnc_max_age_days": { "source": "pilot-default", "ref": "kit v3 house rule; a candidate rule for counsel is the 31-day registry-access requirement (16 CFR 310.4(b)(3)(iv)), unverified" },
+    "written_consent_required_for": { "source": "law", "ref": "kit v2 reading of the TCPA: prior express written consent for telemarketing artificial-voice calls (FCC Feb 2024 ruling; 47 CFR 64.1200(a)(2)). Pointer only; counsel confirms" }
+  }
+}

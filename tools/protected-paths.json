@@ -1,0 +1,9 @@
+{
+  "_about": "Paths the ai-studio branch may never change. Google AI Studio syncs the whole repository and can force-push, so CI fails any pull request from that branch that touches these. Everything else (the app at the repo root) is AI Studio's to change. The owner changes these on other branches.",
+  "branches": ["ai-studio"],
+  "protected": [
+    "agent-team-kit/", "tools/", "voice/", "audit/", "contracts/", "docs/",
+    ".github/", ".codex/", ".claude/", ".agents/",
+    "AGENTS.md", "CLAUDE.md", ".mcp.json", ".gitignore", "kit-config.md"
+  ]
+}

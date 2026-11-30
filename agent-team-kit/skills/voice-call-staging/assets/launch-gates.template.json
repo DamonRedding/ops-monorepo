@@ -1,0 +1,236 @@
+{
+  "_about": "Go/no-go gates before the first call to a real person. Copy to voice/launch-gates.json. check-launch-gates.mjs must report READY, and the approval file must carry this file's hash, before dispatch-batch.mjs dials. 'auto' gates run built-in checks; 'attest' gates need status pass, a named signer, a date and an evidence file. 'provenance' says where each gate comes from: kit-v2 (the v2 house rules), catalog (a practice in reference/voice-blueprint/sources.psv, with its row name), table-addition (invented by the simulated round table, no evidence behind it), or law (a pointer for counsel, not a confirmation). This is the minimum set; reference/voice-blueprint/blueprint.md section 3 has the full list to add from as the pilot grows. Agents may draft evidence files but may not set status, signed_by or signed_at: those are the owner's, and the owner signs this file (owner/sign.sh voice/launch-gates.json) after reviewing it. An unsigned or edited file stops dispatch.",
+  "gates": [
+    {
+      "id": "G0-scope",
+      "stage": 0,
+      "title": "Pilot scope written down: one campaign, its purposes and call types, countries and states, recording/transcription on or off, voicemail policy, and what is out of scope",
+      "kind": "attest",
+      "evidence": "voice/scope.md",
+      "requires_counsel": true,
+      "counsel_review": "voice/counsel/review.md",
+      "provenance": "kit-v2 + table-addition",
+      "source": "v2 compliance.md 'Out of scope without counsel'; blueprint Gate 0",
+      "status": "pending"
+    },
+    {
+      "id": "G1-consent-evidence",
+      "stage": 1,
+      "title": "Every ledger row records channel (AI voice), purpose, source, exact consent wording, timestamp and revocation; the form wording covers AI-voice calls from this business for this purpose",
+      "kind": "attest",
+      "evidence": "voice/evidence/consent-source.md",
+      "requires_counsel": true,
+      "counsel_review": "voice/counsel/review.md",
+      "provenance": "kit-v2 + catalog",
+      "source": "v2 house rule 1; 'Treat consent as scoped, provable evidence, not a CRM flag'",
+      "status": "pending"
+    },
+    {
+      "id": "G1-dnc-sync",
+      "stage": 1,
+      "title": "National, state and internal do-not-call lists are synced into voice/dnc.txt before every batch, with the sync date recorded; live opt-outs reach dnc.txt the same day",
+      "kind": "attest",
+      "evidence": "voice/evidence/dnc-process.md",
+      "provenance": "kit-v2 + catalog",
+      "source": "v2 compliance.md 'Do-not-call'; 'Scrub do-not-call and suppression lists before every calling run'",
+      "status": "pending"
+    },
+    {
+      "id": "G1-optout-propagation",
+      "stage": 1,
+      "title": "A test opt-out (spoken on a test call) blocks the next call, text and email to that contact, including anything already queued",
+      "kind": "attest",
+      "evidence": "voice/evidence/optout-test.md",
+      "provenance": "catalog + table-addition",
+      "source": "'Treat consent as scoped, provable evidence, not a CRM flag' (withdrawal enforced at every adapter); queued-job cancellation is a table addition",
+      "status": "pending"
+    },
+    {
+      "id": "G2-tool-gates",
+      "stage": 2,
+      "title": "No agent session can reach a dial, publish, campaign, buy-number or send tool; every configured MCP server is listed; the hook is set; Claude Code is sandboxed (config lint has no RED, over every agent config found)",
+      "kind": "auto",
+      "auto": "tool-gates-lint",
+      "provenance": "kit-v2",
+      "source": "v2 CHANGES \u00a73 'Enforcement moved out of prose'",
+      "status": "pending"
+    },
+    {
+      "id": "G2-validator",
+      "stage": 2,
+      "title": "The batch validator passes its self-test",
+      "kind": "auto",
+      "auto": "validator-self-test",
+      "provenance": "kit-v2",
+      "source": "v2 voice-call-staging 'Self-test of the validator'",
+      "status": "pending"
+    },
+    {
+      "id": "G2-thresholds-confirmed",
+      "stage": 2,
+      "title": "Every threshold in voice-config.json is counsel-confirmed, with a reference",
+      "kind": "auto",
+      "auto": "voice-config-provenance",
+      "requires_counsel": true,
+      "counsel_review": "voice/counsel/review.md",
+      "provenance": "kit-v2",
+      "source": "v2 compliance.md: counsel reviews voice-config.json before the first real batch",
+      "status": "pending"
+    },
+    {
+      "id": "G2-kill-switch",
+      "stage": 2,
+      "title": "Kill switch tested: with voice/KILL present dispatch-batch.mjs refuses, and turning it on mid-run stops the next dial; the platform-side pause is tested too",
+      "kind": "attest",
+      "evidence": "voice/evidence/kill-switch-test.md",
+      "provenance": "catalog + table-addition",
+      "source": "'Gate outbound dialing behind a disabled-by-default launch switch'; mid-run halt is a table addition",
+      "status": "pending"
+    },
+    {
+      "id": "G2-call-caps",
+      "stage": 2,
+      "title": "Platform maximum call duration, silence timeout and end-call tool each fired in a test call",
+      "kind": "attest",
+      "evidence": "voice/evidence/call-caps-test.md",
+      "provenance": "catalog",
+      "source": "'Set hard call-length caps, silence timeouts and an explicit end-call tool'",
+      "status": "pending"
+    },
+    {
+      "id": "G2-number-display",
+      "stage": 2,
+      "title": "The outbound number was called from unsaved phones on the major carriers you can test, and shows no spam or scam label",
+      "kind": "attest",
+      "evidence": "voice/evidence/number-display.md",
+      "provenance": "catalog",
+      "source": "'Audit how your number displays and measure answer rate by source'",
+      "status": "pending"
+    },
+    {
+      "id": "G2-test-numbers",
+      "stage": 2,
+      "title": "voice/test-numbers.txt lists at least one approved test number (and is owner-signed)",
+      "kind": "auto",
+      "auto": "test-numbers-listed",
+      "provenance": "kit-v2",
+      "source": "v2 voice-call-staging",
+      "status": "pending"
+    },
+    {
+      "id": "G2-retell-key-scoped",
+      "stage": 2,
+      "title": "Retell API keys are scoped: the key agent sessions use (RETELL_AGENT_API_KEY) has Restrict permissions on with Call = No Access, Export = No Access, Agent/Phone/History = Read; the test key is separate and used only in the voice-test session; the owner's dialing key lives only in the owner zone",
+      "kind": "attest",
+      "evidence": "voice/evidence/retell-keys.md",
+      "provenance": "catalog + table-addition",
+      "source": "Retell docs 'Restrict API key permissions'; merge decision MERGE-020",
+      "status": "pending"
+    },
+    {
+      "id": "G2-retell-parity",
+      "stage": 2,
+      "title": "The Retell agent that takes the calls matches the house rules: approved agent and version, published, begin_message = the approved opening, start_speaker = user, voicemail hangs up, call and silence caps set, data storage matches the recording mode",
+      "kind": "auto",
+      "auto": "retell-parity",
+      "provenance": "kit-v2 + table-addition",
+      "source": "v2 house rules 2, 6; MERGE-020",
+      "status": "pending"
+    },
+    {
+      "id": "G3-script-approved",
+      "stage": 3,
+      "title": "Each script passes the voice-agent-prompt checklist and an adversary review, and the owner approved it; the opening disclosure wording is counsel-reviewed",
+      "kind": "attest",
+      "evidence": "voice/evidence/script-review.md",
+      "requires_counsel": true,
+      "counsel_review": "voice/counsel/review.md",
+      "provenance": "kit-v2",
+      "source": "v2 voice-agent-prompt; v2 compliance.md house rules 2-5",
+      "status": "pending"
+    },
+    {
+      "id": "G3-opening-lint",
+      "stage": 3,
+      "title": "Every approved script's fixed opening names the business, says it's an AI assistant, uses an approved purpose phrase, gives the processing notice, says how to stop and reach a person, and asks to continue",
+      "kind": "auto",
+      "auto": "opening-lint",
+      "provenance": "kit-v2 + table-addition",
+      "source": "v2 compliance.md house rule 2; merge round table Q2 'Layer 1' (opt-out route, consent question naming the processing)",
+      "status": "pending"
+    },
+    {
+      "id": "G3-test-calls",
+      "stage": 3,
+      "title": "At least 3 reviewed test calls on this agent version, covering: happy path, 'are you a real person?', 'stop calling me' (including during the disclosure), a request for a human, unclear audio, and a wrong person answering",
+      "kind": "attest",
+      "evidence": "voice/tests/README.md",
+      "provenance": "kit-v2 + catalog",
+      "source": "v2 voice-call-staging step 3; 'Test with adversarial, off-script callers before launch'",
+      "status": "pending"
+    },
+    {
+      "id": "G3-recording-matches-disclosure",
+      "stage": 3,
+      "title": "The platform's recording and transcription settings match what the opening discloses, confirmed on a test call (nothing stored that the opening doesn't announce)",
+      "kind": "attest",
+      "evidence": "voice/evidence/recording-settings.md",
+      "provenance": "kit-v2 + catalog",
+      "source": "v2 compliance.md 'Call recording'; 'Keep recording off until consent is explicit and the notice covers AI processing'",
+      "status": "pending"
+    },
+    {
+      "id": "G7-human-route",
+      "stage": 7,
+      "title": "A request for a person works on a test call (transfer or a callback the caller is told about), and a failed transfer becomes an owned callback",
+      "kind": "attest",
+      "evidence": "voice/evidence/human-route-test.md",
+      "provenance": "kit-v2 + catalog",
+      "source": "v2 house rule 5; 'Track transfer states and handle failed transfers'",
+      "status": "pending"
+    },
+    {
+      "id": "G8-booking-truth",
+      "stage": 8,
+      "title": "If the agent books or writes anything: it says 'booked' only after the system of record confirms, and a timeout or queued response is tested and routes to 'the team will confirm'. n/a if the agent has no write tools",
+      "kind": "attest",
+      "evidence": "voice/evidence/booking-test.md",
+      "provenance": "catalog",
+      "source": "'Say 'booked' only after the system of record confirms'; 'Tool results misread as success'",
+      "status": "pending"
+    },
+    {
+      "id": "G8-call-audit",
+      "stage": 8,
+      "title": "The latest export of calls Retell actually placed (voice/vendor/calls.json) has no RED finding from audit-calls.mjs: no call without consent, after revocation or opt-out, to DNC, outside the window, over the attempt limits, from an unapproved agent version, or without the disclosure",
+      "kind": "auto",
+      "auto": "call-audit",
+      "provenance": "kit-v2 + table-addition",
+      "source": "v2 compliance.md house rules; MERGE-020 (the safety net for calls placed outside dispatch-batch.mjs)",
+      "status": "pending"
+    },
+    {
+      "id": "G9-vendor-terms",
+      "stage": 9,
+      "title": "The voice and telephony vendors' terms are checked for data use, model training on call data, sub-processors and deletion",
+      "kind": "attest",
+      "evidence": "voice/evidence/vendor-terms.md",
+      "requires_counsel": true,
+      "counsel_review": "voice/counsel/review.md",
+      "provenance": "catalog",
+      "source": "'Vendor data reuse and model-training rights'; 'Liability for vendors' and subcontractors' calls'",
+      "status": "pending"
+    },
+    {
+      "id": "G10-pilot-design",
+      "stage": 10,
+      "title": "Pilot design filed before launch: primary verified outcome, a random holdout arm, a sample size fixed in advance, and no causal claims until it is reached",
+      "kind": "auto",
+      "auto": "pilot-design-filed",
+      "evidence": "voice/pilot-design.md",
+      "provenance": "table-addition",
+      "source": "blueprint Stage 10 holdout; revenue-operator standing dissent",
+      "status": "pending"
+    }
+  ]
+}
