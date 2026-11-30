@@ -14,7 +14,7 @@ KIT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$KIT"
 quick=0; [ "${1:-}" = "--quick" ] && quick=1
 step() { printf '\n== %s\n' "$1"; }
 step "1/5 skills";      node scripts/validate-skills.mjs skills
-step "2/5 tests";       out="$(node --test tests/*.test.mjs 2>&1)" || { echo "$out" | grep -E '^✖' ; echo "tests failed"; exit 1; }
+step "2/5 tests";       out="$(node --test tests/*.test.mjs 2>&1)" || { echo "$out" | grep -E -A12 '^✖' | head -80 || true; echo "tests failed"; exit 1; }
                         echo "$out" | grep -E '^ℹ (tests|pass|fail)'
 if [ $quick -eq 0 ]; then step "3/5 mutations"; node tests/mutation.mjs | tail -1; else step "3/5 mutations (skipped: --quick)"; fi
 step "4/5 config lint"
