@@ -19,3 +19,14 @@ which ones and what each changed. Agents are listed too.
 | AGENTS.md, brief, first prompt, runbook, REPO-011 | docs-writer | engineering:documentation; posthog:writing-simplified-technical-english; superpowers:verification-before-completion | one reader per doc; one instruction per sentence for AI Studio; decisions gate + privacy grep |
 | REPO-011 dissent | safety-keeper | (review) | condition: deny rules at user level; dialer change check before dispatch; accepted / partly accepted |
 | Integration | Lead | superpowers:verification-before-completion; superpowers:test-driven-development | re-ran every check after sync; fixed parity import + gate test; restored the Retell key-scope launch gate |
+
+## GUI through AI Studio (2026-11-29)
+
+Inventory audited first (installed skills confirmed on disk). Gap: no installed skill covers Google AI Studio; covered by the live-tested notes in `docs/ai-studio/research-2026-11.md` plus verification-before-completion.
+
+| Task | Who | Skills | How they shaped it |
+|---|---|---|---|
+| Make app/ run standalone | app-hardener | superpowers:systematic-debugging; systems-architecture:release-it; superpowers:test-driven-development; superpowers:verification-before-completion | root-caused the import-time crash; lazy kit load with a synthetic fallback that never hides a real KILL; red-first standalone test; fresh runs in-repo and app/-alone |
+| Build the GUI | AI Studio's agent (briefed by the Lead) | AGENTS.md + docs/ai-studio/FIRST-PROMPT.md | edited only app/ (plus boot-only root files) |
+| Review the GUI | gui-reviewer | code-review, security-baseline (layers 4-5), accessibility-audit, applied by hand: the agent type had no Skill tool (gap; next time use a skill-capable role) | 8 findings, all fixed by AI Studio and re-verified; one finding withdrawn after merge-base re-check |
+| Link, CI, export, merges | Lead | superpowers:verification-before-completion; superpowers:test-driven-development | CI runs scripts via bash (sync drops exec bits); lockfile rule in the export scan, red first |

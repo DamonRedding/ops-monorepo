@@ -232,7 +232,8 @@ export function createApi({
       try {
         return { status: 200, body: await listBatches() };
       } catch (e) {
-        return { status: 500, body: { error: (e as Error).message } };
+        console.error("[voice-ops] batch listing failed:", e);
+        return { status: 500, body: { error: "batch listing failed; see server log" } };
       }
     },
 
