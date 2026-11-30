@@ -1,5 +1,12 @@
 {
   "name": "voice-ops",
   "private": true,
-  "workspaces": ["app"]
+  "workspaces": ["app"],
+  "scripts": {
+    "dev": "npm run dev --workspace=voice-ops-console",
+    "build": "npm run build --workspace=voice-ops-console",
+    "start": "npm run start --workspace=voice-ops-console",
+    "lint": "npm run typecheck --workspace=voice-ops-console",
+    "test": "npm run test --workspace=voice-ops-console"
+  }
 }

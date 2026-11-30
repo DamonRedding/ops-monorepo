@@ -2,8 +2,16 @@
 // the server has RETELL_READ_KEY, synthetic fixtures when it doesn't (AI Studio previews never see real data).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { createApi } from "./api.ts";
 import { SYNTHETIC_AGENTS } from "./fixtures/agents.ts";
+import {
+  SYNTHETIC_AGENT_DETAILS,
+  SYNTHETIC_AUDIT,
+  SYNTHETIC_BATCH_VALIDATIONS,
+  SYNTHETIC_GATES,
+} from "./fixtures/console.ts";
 
 test("health reports ok and whether a Retell key is configured, never the key itself", () => {
   const out = createApi({ env: { RETELL_READ_KEY: "key_secret" } }).health();
@@ -22,7 +30,7 @@ test("without RETELL_READ_KEY, agents are the synthetic fixtures and Retell is n
 });
 
 test("synthetic fixtures carry no real-looking contact data", () => {
-  const text = JSON.stringify(SYNTHETIC_AGENTS);
+  const text = JSON.stringify([SYNTHETIC_AGENTS, SYNTHETIC_AGENT_DETAILS, SYNTHETIC_BATCH_VALIDATIONS, SYNTHETIC_AUDIT, SYNTHETIC_GATES]);
   assert.ok(!/@|\+?\d{10,}/.test(text), text);
 });
 
@@ -55,4 +63,101 @@ test("a batch-listing failure becomes a 500 with a plain message", async () => {
   const out = await api.batches();
   assert.equal(out.status, 500);
   assert.match(out.body.error ?? "", /EACCES/);
+});
+
+test("agentsWithScripts returns synthetic details and LLMs when RETELL_READ_KEY is unset", async () => {
+  const api = createApi({ env: {} });
+  const out = await api.agentsWithScripts();
+  assert.equal(out.status, 200);
+  assert.equal(out.body.source, "synthetic");
+  assert.equal(out.body.agents?.length, SYNTHETIC_AGENT_DETAILS.length);
+  assert.ok(out.body.llms?.llm_demo_reminder.beginMessage);
+});
+
+test("agentsWithScripts reads agents and LLMs via the Retell gateway when key is set", async () => {
+  const api = createApi({
+    env: { RETELL_READ_KEY: "key_read" },
+    makeReader: () => ({
+      listAgents: async () => [
+        { agent_id: "a1", agent_name: "Clinic", voice_id: "v1", version: 3, is_published: true, last_modification_timestamp: 1700000000000, response_engine: { llm_id: "llm1" } },
+      ],
+      getRetellLlm: async (id: string) => ({ llm_id: id, model: "gpt-4o-mini", begin_message: "Hello AI", general_prompt: "Prompt text" }),
+    }),
+  });
+  const out = await api.agentsWithScripts();
+  assert.equal(out.status, 200);
+  assert.equal(out.body.source, "retell");
+  assert.equal(out.body.agents?.[0].version, 3);
+  assert.equal(out.body.llms?.llm1.beginMessage, "Hello AI");
+});
+
+test("agentDetail validates ids and returns 400 on invalid path characters", async () => {
+  const api = createApi({ env: {} });
+  const bad = await api.agentDetail("../secret");
+  assert.equal(bad.status, 400);
+  const missing = await api.agentDetail("unknown_agent");
+  assert.equal(missing.status, 404);
+});
+
+test("validateBatch strips phone numbers from bridge output and serves synthetic fixtures without voice/ files", async () => {
+  const emptyRoot = mkdtempSync(tmpdir() + "/api-test-");
+  const syntheticApi = createApi({ env: {}, repoRoot: emptyRoot });
+  const bad = await syntheticApi.validateBatch("../../etc/passwd");
+  assert.equal(bad.status, 400);
+
+  const demo = await syntheticApi.validateBatch("demo-batch-1");
+  assert.equal(demo.status, 200);
+  assert.equal(demo.body.source, "synthetic");
+  assert.ok((demo.body.rows?.length ?? 0) > 0);
+
+  const emptyDemo = await syntheticApi.validateBatch("demo-batch-2");
+  assert.equal(emptyDemo.status, 200);
+  assert.deepEqual(emptyDemo.body.rows, []);
+
+  const realApi = createApi({
+    env: {},
+    repoRoot: emptyRoot,
+    validateBatchBridge: async () => ({
+      rows: [{ row: 2, contact_id: "C-101", phone: "+15125550199", pass: false, fails: ["on do-not-call list"], warns: [] } as never],
+      provenance: [],
+      floor: [],
+    }),
+  });
+  const out = await realApi.validateBatch("B-1");
+  assert.equal(out.status, 200);
+  assert.equal(out.body.source, "voice");
+  assert.equal(out.body.rows?.[0].contact_id, "C-101");
+  assert.ok(!JSON.stringify(out.body).includes("5550199"), "phone numbers must never be returned");
+});
+
+test("audit strips to_number and opted_out phone numbers from bridge output", async () => {
+  const emptyRoot = mkdtempSync(tmpdir() + "/api-test-");
+  const api = createApi({
+    env: {},
+    repoRoot: emptyRoot,
+    auditCallsBridge: async () => ({
+      calls: [{ call_id: "call_1", to_number: "+15125550101", at: "2026-11-28T20:00:00Z", findings: [{ level: "RED", msg: "no consent" }] }],
+      red: 1,
+      opted_out: ["+15125550101"],
+    }),
+  });
+  const out = await api.audit();
+  assert.equal(out.status, 200);
+  assert.equal(out.body.source, "voice");
+  assert.equal(out.body.red, 1);
+  assert.equal(out.body.optedOutCount, 1);
+  assert.ok(!JSON.stringify(out.body).includes("5550101"), "phone numbers must never be returned");
+});
+
+test("gates returns synthetic non-ready gates when no launch-gates.json exists, and surfaces kill switch", async () => {
+  const emptyRoot = mkdtempSync(tmpdir() + "/api-test-");
+  const api = createApi({
+    env: {},
+    repoRoot: emptyRoot,
+    killSwitchBridge: async () => ({ on: true, reason: "operator paused" }),
+  });
+  const out = await api.gates();
+  assert.equal(out.status, 200);
+  assert.equal(out.body.launch?.ready, false);
+  assert.deepEqual(out.body.killSwitch, { on: true, reason: "operator paused" });
 });
