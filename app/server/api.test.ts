@@ -60,12 +60,6 @@ test("batches come from the injected read-only lister and pass through as-is", a
   assert.deepEqual(await api.batches(), { status: 200, body: { source: "voice", batches: [{ id: "B-1", rows: 2 }] } });
 });
 
-test("a batch-listing failure becomes a 500 with a plain message", async () => {
-  const api = createApi({ env: {}, listBatches: async () => { throw new Error("EACCES voice/batches"); } });
-  const out = await api.batches();
-  assert.equal(out.status, 500);
-  assert.match(out.body.error ?? "", /EACCES/);
-});
 
 test("agentsWithScripts returns synthetic details and LLMs when RETELL_READ_KEY is unset", async () => {
   const api = createApi({ env: {} });
@@ -237,4 +231,13 @@ test("a malformed local file must not leak its contents in gate, audit, or batch
     assert.equal(out.body.error, "gate check failed; see server log");
     assert.ok(!JSON.stringify(out.body).includes(secretFragment));
   }
+});
+
+test("a failing batch listing returns a fixed message, not the raw error (which can carry a local path)", async () => {
+  const err = console.error; console.error = () => {};
+  try {
+    const out = await createApi({ env: {}, listBatches: async () => { throw new Error("EACCES: permission denied, scandir '/private/voice/batches'"); } }).batches();
+    assert.equal(out.status, 500);
+    assert.equal(out.body.error, "batch listing failed; see server log");
+  } finally { console.error = err; }
 });

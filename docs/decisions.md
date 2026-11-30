@@ -227,3 +227,24 @@ from an up-to-date `main` and checks `git log -1 -- agent-team-kit/owner` before
 
 **Reopen if:** AI Studio adds a branch picker or a PR flow, it starts editing files outside `app/`, a deny rule
 is found only in repo settings, or an `ai-studio` PR touches `agent-team-kit/owner`.
+
+---
+
+## REPO-012 — Living with AI Studio's sync: exec bits, lockfiles and commit email
+
+**Status:** final
+
+**Decision:** CI and docs call repo scripts through `bash`/`node`, never directly, because AI Studio's sync drops
+the executable bit on every file it pushes. The export's redaction scan exempts lockfiles from its GitHub-repo-URL
+rule only (they list public npm packages' source repos); every other rule, including emails, tokens and the private
+denylist, still applies to them. `main`'s three earliest commits still carry the owner's old primary email; a
+rewrite was prepared but not pushed, because force-pushing `main` needs the owner's own hand. The private repo
+keeps them; the friend export starts a fresh history and never contains them.
+
+**Why:** the first live sync turned CI red (exit 126) without any real change, and the first export of the built
+GUI failed on public package URLs. Both are side effects of tools, not risks to people.
+
+Dissent solicited from gui-reviewer; here is why it did not hold: it first read the exec-bit change as AI Studio
+editing outside `app/`, then withdrew that after comparing against the merge base.
+
+**Reopen if:** AI Studio starts preserving file modes, or a lockfile is found carrying a private repo URL.
