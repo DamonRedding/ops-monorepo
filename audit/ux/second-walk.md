@@ -84,3 +84,32 @@ ran either told the truth or refused.
 unasked Retell block (#3, #8) can trip him before his first dry run. Fixing #1, #3 and #8 (copy the gates and counsel
 templates and ask for the Retell ids in setup; seed `test-numbers.txt` empty; say "replace the seeded files first") would
 take him from "approachable" to "self-serve until the lawyer".
+
+## Third check (friend-export-3): T7 and T5 only
+Same persona and skills, in a scratch copy (`scratchpad/walk3`). `setup.mjs` ran with piped answers twice: all defaults then
+`n`, then changes, refusals and `y`.
+
+**Writes nothing before y, seeds no fake data: confirmed.** After the default run plus `n`, `voice/` held only `.gitignore`
+("Not saved. Nothing was written."). The review now lists "Will create: +7 files" before the prompt. After `y`: the ledger and
+attempts files have headers only, `test-numbers.txt` has comments only, `dnc.txt` is `# synced: NOT-SYNCED-YET` with no
+numbers, `launch-gates.json` has every gate pending, and `review.md` is the template. No example phone numbers anywhere.
+
+| Task | Walk 2 | Walk 3 | Notes |
+|---|---|---|---|
+| T7 setup | Pass, with friction | **Pass** | Window 10:00-18:00 and 30d = 2 saved and marked `owner-set`. 24h = 2 refused with what/why/lawyer path. `neither` now accepted (`off (neither)`). New Step 6 "Your Retell agent" asks for agent id, version (`latest` refused: "Never 'latest' … cannot reach customers before you test it") and from-number. The review shows before → after with "Does" per change and flags leftover example values. The REPO-ids and the "Set for you" label are gone ("You do this:") |
+| T5 to READY | Partial | **Partial** (close) | Setup's "Next steps toward READY" (1-5) is followable, and the lawyer/hash order is now coherent ("That is the last edit … show your lawyer that final file"). Step 5's command ran and listed each gate's open items. Signing one gate as he'd guess (`status: pass`, `signed_by`, `signed_at`, an evidence file) turned it ✓ |
+
+**Still sev 2+:**
+- **Sev 2, missing steps (T5):** the next steps never mention the two things G3 needs that aren't signatures. One is the
+  scripts (`voice/scripts/S-discovery-v2.md`, `S-reminder-v1.md`, which G3-opening-lint reports as "not found"). The other is
+  that Codex drafts the 6 evidence files and he runs test calls from Retell's dashboard for the opt-out and recording gates.
+  Step 2 says "sign it … and its evidence file" as if he already has them. He'd guess here. (setup.mjs "Next steps" block;
+  README step 5 covers scripts only through "ask Codex to build a batch".)
+- **Sev 2, gate signing (T5):** the seeded gates have no `signed_by`/`signed_at` keys to fill in. He has to add keys by hand
+  in JSON, and the names appear only in `_about` and POLICIES.md:225, while the check output says only "not signed".
+- Sev 1, noted only: `agent_version` default `0` isn't flagged as an example value. The `_about` in the seeded gates file
+  still says "Copy to voice/launch-gates.json". `review.md` keeps `{{SCOPE_SHORT}}` and the "v3 round tables / lane-debate"
+  jargon. G1-dnc-sync can be signed ✓ while `dnc.txt` is NOT-SYNCED-YET (the validator still blocks every row, so it's safe).
+
+**Verdict:** T7 is done. T5 is one short paragraph from self-serve: name the scripts and evidence drafting (Codex) plus the
+test calls in setup's next steps, and seed empty `signed_by`/`signed_at` fields.

@@ -5,6 +5,7 @@
     "new": "true only for a key the kit does not have today. This catalog adds none.",
     "group": "who | when | consent | content | approval | retell",
     "show": "ask (setup asks him) | advanced (hidden unless he asks) | fixed (explained, not changeable)",
+    "example": "true when the shipped value is a placeholder he must replace (setup flags it while it is unchanged).",
     "you_do": "fixed items only: true when he must make it true himself (setup shows 'You do this'), else the kit does it ('Set for you').",
     "jobs": "The jobs in jtbd.md that need this policy. A policy with no job is hidden.",
     "question": "How setup asks him, in plain words.",
@@ -288,6 +289,7 @@
     {
       "key": "opening.business_name",
       "new": false,
+      "example": true,
       "group": "content",
       "show": "ask",
       "jobs": ["J1", "J2"],
@@ -339,6 +341,7 @@
     {
       "key": "opening.callback_number",
       "new": false,
+      "example": true,
       "group": "content",
       "show": "ask",
       "jobs": ["J1", "J2", "J4"],
@@ -463,6 +466,7 @@
     {
       "key": "retell.agent_id",
       "new": false,
+      "example": true,
       "group": "retell",
       "show": "ask",
       "jobs": ["J1", "J2"],
@@ -480,6 +484,7 @@
     {
       "key": "retell.agent_version",
       "new": false,
+      "example": true,
       "group": "retell",
       "show": "ask",
       "jobs": ["J1", "J2", "J3"],
@@ -497,6 +502,7 @@
     {
       "key": "retell.from_number",
       "new": false,
+      "example": true,
       "group": "retell",
       "show": "ask",
       "jobs": ["J1", "J2"],

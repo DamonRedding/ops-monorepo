@@ -1,5 +1,5 @@
 {
-  "_about": "Go/no-go gates before the first call to a real person: consent, disclosure and opt-out. Copy to voice/launch-gates.json. check-launch-gates.mjs must report READY before owner/dispatch-batch.mjs dials. 'auto' gates run built-in checks; 'attest' gates need status pass, a named signer, a date and an evidence file. 'provenance' says where each gate comes from: kit-v2 (the v2 house rules), catalog (a published practice), table-addition (added during the v3 merge, no evidence behind it), or law (a pointer for counsel, not a confirmation). Agents may draft evidence files; status, signed_by and signed_at are yours.",
+  "_about": "Go/no-go gates before the first call to a real person: consent, disclosure and opt-out. check-launch-gates.mjs must report READY before owner/dispatch-batch.mjs dials. 'auto' gates run built-in checks; 'attest' gates need status pass, a named signer, a date and an evidence file. 'provenance' says where each gate comes from: kit-v2 (the v2 house rules), catalog (a published practice), table-addition (added during the v3 merge, no evidence behind it), or law (a pointer for counsel, not a confirmation). Agents may draft evidence files; status, signed_by (your name) and signed_at (the date, like 2026-12-01) are yours: fill in the empty fields only after you have read the evidence.",
   "gates": [
     {
       "id": "G1-consent-evidence",
@@ -11,7 +11,9 @@
       "counsel_review": "voice/counsel/review.md",
       "provenance": "kit-v2 + catalog",
       "source": "v2 house rule 1; 'Treat consent as scoped, provable evidence, not a CRM flag'",
-      "status": "pending"
+      "status": "pending",
+      "signed_by": "",
+      "signed_at": ""
     },
     {
       "id": "G1-dnc-sync",
@@ -21,7 +23,9 @@
       "evidence": "voice/evidence/dnc-process.md",
       "provenance": "kit-v2 + catalog",
       "source": "v2 compliance.md 'Do-not-call'; 'Scrub do-not-call and suppression lists before every calling run'",
-      "status": "pending"
+      "status": "pending",
+      "signed_by": "",
+      "signed_at": ""
     },
     {
       "id": "G1-optout-propagation",
@@ -31,7 +35,9 @@
       "evidence": "voice/evidence/optout-test.md",
       "provenance": "catalog + table-addition",
       "source": "'Treat consent as scoped, provable evidence, not a CRM flag' (withdrawal enforced at every adapter); queued-job cancellation is a table addition",
-      "status": "pending"
+      "status": "pending",
+      "signed_by": "",
+      "signed_at": ""
     },
     {
       "id": "G1-retell-key-scoped",
@@ -40,7 +46,9 @@
       "kind": "attest",
       "evidence": "voice/evidence/retell-keys.md",
       "source": "Retell docs \"Restrict API key permissions\"; REPO-003, REPO-004",
-      "status": "pending"
+      "status": "pending",
+      "signed_by": "",
+      "signed_at": ""
     },
     {
       "id": "G3-script-approved",
@@ -52,7 +60,9 @@
       "counsel_review": "voice/counsel/review.md",
       "provenance": "kit-v2",
       "source": "v2 voice-agent-prompt; v2 compliance.md house rules 2-5",
-      "status": "pending"
+      "status": "pending",
+      "signed_by": "",
+      "signed_at": ""
     },
     {
       "id": "G3-opening-lint",
@@ -72,7 +82,9 @@
       "evidence": "voice/evidence/recording-settings.md",
       "provenance": "kit-v2 + catalog",
       "source": "v2 compliance.md 'Call recording'; 'Keep recording off until consent is explicit and the notice covers AI processing'",
-      "status": "pending"
+      "status": "pending",
+      "signed_by": "",
+      "signed_at": ""
     }
   ]
 }

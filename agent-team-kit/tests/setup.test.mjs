@@ -255,3 +255,38 @@ test("committed POLICIES.md equals setup.mjs --explain", () => {
   assert.equal(r.status, 0, r.stderr);
   assert.equal(readFileSync(join(KIT, "policies", "POLICIES.md"), "utf8"), r.stdout, "regenerate: node agent-team-kit/scripts/setup.mjs --explain > agent-team-kit/policies/POLICIES.md");
 });
+
+// ── Round 3: the path to READY ─────────────────────────────────────────────────────────────────
+const ASSET = (f) => join(KIT, "skills", "voice-call-staging", "assets", f);
+
+test("next steps name scripts, evidence drafting and test calls, in at most 7 steps", () => {
+  const root = freshRoot("next-steps-3");
+  const tail = run(root, ["--answers", "{}", "--yes"]).out.split("Next steps toward READY")[1];
+  assert.match(tail, /voice\/scripts\/<id>\.md/);
+  assert.match(tail, /Codex[^\n]*draft[^\n]*voice\/evidence\//);
+  assert.match(tail, /test calls[^\n]*Retell's dashboard/i);
+  const steps = tail.match(/^\s+(\d)\. /gm).map((s) => Number(s.trim().slice(0, -1)));
+  assert.ok(steps.length <= 7, `${steps.length} steps`);
+  assert.deepEqual(steps, steps.map((_, i) => i + 1), "numbered in order");
+});
+
+test("every attest gate in the template has empty signed_by and signed_at to fill in, and still counts as not signed", async () => {
+  const { checkGates } = await import("../skills/voice-call-staging/scripts/check-launch-gates.mjs");
+  const tpl = JSON.parse(readFileSync(ASSET("launch-gates.template.json"), "utf8"));
+  const attest = tpl.gates.filter((g) => g.kind === "attest");
+  assert.ok(attest.length > 0);
+  for (const g of attest) { assert.equal(g.signed_by, "", g.id); assert.equal(g.signed_at, "", g.id); }
+  const out = checkGates(tpl, { root: join(KIT, "tests", ".tmp", "empty") });
+  for (const g of attest) assert.ok(out.results.find((r) => r.id === g.id).fails.includes("not signed"), g.id);
+  assert.doesNotMatch(tpl._about, /Copy to/);
+});
+
+test("agent_version 0 is flagged as an example value", () => {
+  const root = freshRoot("version-example");
+  assert.match(run(root, ["--answers", "{}", "--yes"]).out, /Now: +0 +\(this is the example value/);
+});
+
+test("the counsel-review template uses plain words", () => {
+  const t = readFileSync(ASSET("counsel-review.template.md"), "utf8");
+  assert.doesNotMatch(t, /\{\{SCOPE_SHORT\}\}|lane-debate|round table|\bv3\b/);
+});

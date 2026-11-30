@@ -38,7 +38,7 @@ const NEW_FILES = [
 const isSetting = (p) => p.show === "ask" && !p.where && !p.key.startsWith("provenance");
 const kindOf = (p) => p.key === "window" ? "window" : Array.isArray(p.default) ? "list"
   : typeof p.default === "number" ? "number" : p.allowed.type === "enum" ? "enum" : "text";
-const isExample = (p, v, example) => /example; replace it/.test(String(p.default)) && same(v, getPath(example, p.key));
+const isExample = (p, v, example) => !!p.example && same(v, getPath(example, p.key));
 const getPath = (o, path) => path.split(".").reduce((v, k) => v?.[k], o);
 function setPath(o, path, value) {
   const ks = path.split("."); const last = ks.pop();
@@ -295,13 +295,17 @@ async function main() {
   say(`Saved. voice/voice-config.json sha256: ${sha256(readFileSync(cfgPath, "utf8"))}`);
   say("Next steps toward READY:");
   say("   1. Replace the empty voice/dnc.txt, consent-ledger.csv and test-numbers.txt with your real data, and any example values above.");
-  say("   2. In voice/launch-gates.json, check each gate yourself, then sign it: status pass, your name, the date, and its evidence file.");
-  say("   3. Your lawyer confirms your rules in writing. Record each one yourself in voice/voice-config.json:");
-  say("      provenance.<rule> = {\"source\": \"counsel-confirmed\", \"ref\": \"<letter and date>\"}. That is the last edit to the file.");
-  say("   4. Show your lawyer that final file. Fill in voice/counsel/review.md with their details and the file's fingerprint");
-  say("      (node agent-team-kit/scripts/setup.mjs --hash) as voice_config_sha256. Any later edit means a new review.");
-  say("   5. Run: node agent-team-kit/skills/voice-call-staging/scripts/check-launch-gates.mjs --gates voice/launch-gates.json");
-  say("      It must print READY before the dialer will place a real call.");
+  say("   2. Put each approved script at voice/scripts/<id>.md (one per id in approved_scripts). The opening check reads them.");
+  say("   3. Ask Codex to draft each gate's evidence file in voice/evidence/. Read every draft yourself and fix what is wrong.");
+  say("   4. Place test calls to your own numbers from Retell's dashboard: say \"stop calling\" on one, and check what Retell");
+  say("      records or transcribes. Note what happened in the matching evidence files.");
+  say("   5. In voice/launch-gates.json, for each gate you checked: set status to pass, and fill in signed_by (your name) and");
+  say("      signed_at (the date, like 2026-12-01).");
+  say("   6. Your lawyer confirms your rules in writing. Record each one yourself, as the last edit to voice/voice-config.json:");
+  say("      provenance.<rule> = {\"source\": \"counsel-confirmed\", \"ref\": \"<letter and date>\"}. Show your lawyer that final file, then");
+  say("      fill in voice/counsel/review.md with their details and its fingerprint (node agent-team-kit/scripts/setup.mjs --hash).");
+  say("   7. Run: node agent-team-kit/skills/voice-call-staging/scripts/check-launch-gates.mjs --gates voice/launch-gates.json");
+  say("      It must print READY before the dialer will place a real call. Any later edit to voice-config.json means a new review.");
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

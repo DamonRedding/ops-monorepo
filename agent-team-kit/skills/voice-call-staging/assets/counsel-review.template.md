@@ -1,12 +1,11 @@
-# Counsel review — {{SCOPE_SHORT}}
+# Lawyer's review of your calling rules
 
-*Filled in by the owner from licensed counsel's written confirmation. Keep counsel's letter or email with it
-(in a private location if it's privileged; this file records only that the review happened and what it
-covered). `check-launch-gates.mjs` refuses a reviewer that looks like a simulated seat, an agent or a model,
-and refuses the review once `voice/voice-config.json` changes (hash mismatch).*
+*You fill this in from your lawyer's written confirmation. Keep their letter or email somewhere private; this file
+records only that the review happened and what it covered. Replace each {{...}} with the real detail.
+`check-launch-gates.mjs` refuses a reviewer that looks like an AI agent or a role, and refuses this review once
+`voice/voice-config.json` changes (its fingerprint, the sha256, no longer matches).*
 
-**What this is not:** a debate or round table among agents (the `lane-debate` skill, or the v3 round tables
-behind this kit) may contain a simulated "counsel" or "compliance" seat. That is a model arguing a position. It is never counsel
+**Only a real lawyer counts.** An AI agent, or an agent playing a "lawyer" or "compliance" role, is never a lawyer
 and can never be entered here.
 
 ```counsel-review
