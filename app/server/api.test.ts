@@ -2,8 +2,10 @@
 // the server has RETELL_READ_KEY, synthetic fixtures when it doesn't (AI Studio previews never see real data).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
 import { createApi } from "./api.ts";
 import { SYNTHETIC_AGENTS } from "./fixtures/agents.ts";
 import {
@@ -149,15 +151,90 @@ test("audit strips to_number and opted_out phone numbers from bridge output", as
   assert.ok(!JSON.stringify(out.body).includes("5550101"), "phone numbers must never be returned");
 });
 
-test("gates returns synthetic non-ready gates when no launch-gates.json exists, and surfaces kill switch", async () => {
+test("gates always calls launchGates, uses synthetic gates only when bridge reports synthetic, and keeps real kill-switch status unchanged", async () => {
   const emptyRoot = mkdtempSync(tmpdir() + "/api-test-");
-  const api = createApi({
+  let launchCalled = 0;
+  const syntheticBridgeApi = createApi({
     env: {},
     repoRoot: emptyRoot,
+    launchGatesBridge: async () => {
+      launchCalled++;
+      return { source: "synthetic", ready: false, results: [{ id: "demo", required: true, pass: false, fails: ["demo"] }], gates_sha256: "" };
+    },
     killSwitchBridge: async () => ({ on: true, reason: "operator paused" }),
   });
-  const out = await api.gates();
-  assert.equal(out.status, 200);
-  assert.equal(out.body.launch?.ready, false);
-  assert.deepEqual(out.body.killSwitch, { on: true, reason: "operator paused" });
+  const synOut = await syntheticBridgeApi.gates();
+  assert.equal(launchCalled, 1);
+  assert.equal(synOut.status, 200);
+  assert.equal(synOut.body.source, "synthetic");
+  assert.deepEqual(synOut.body.launch, SYNTHETIC_GATES.launch);
+  assert.deepEqual(synOut.body.killSwitch, { on: true, reason: "operator paused" });
+
+  // When the bridge returns a real reading (not source: "synthetic"), never relabel it as synthetic.
+  const realRoot = mkdtempSync(tmpdir() + "/api-real-gates-");
+  mkdirSync(join(realRoot, "voice"), { recursive: true });
+  const realBridgeApi = createApi({
+    env: {},
+    repoRoot: realRoot,
+    launchGatesBridge: async () => ({
+      ready: false,
+      results: [{ id: "G1-real", stage: 1, title: "Real gate", required: true, pass: false, fails: ["missing evidence"] }],
+      gates_sha256: "deadbeef",
+    }),
+  });
+  const realOut = await realBridgeApi.gates();
+  assert.equal(realOut.status, 200);
+  assert.equal(realOut.body.source, "voice");
+  assert.equal(realOut.body.launch?.results[0]?.id, "G1-real");
+  assert.deepEqual(realOut.body.killSwitch, { on: false, reason: null });
+});
+
+test("a malformed local file must not leak its contents in gate, audit, or batch validation errors", async () => {
+  const root = mkdtempSync(tmpdir() + "/api-malformed-");
+  mkdirSync(join(root, "voice", "batches"), { recursive: true });
+  mkdirSync(join(root, "voice", "vendor"), { recursive: true });
+  const secretFragment = "MALFORMED_PRIVATE_LINE_XYZ";
+  writeFileSync(join(root, "voice", "launch-gates.json"), `{ bad json ${secretFragment}`);
+  writeFileSync(join(root, "voice", "vendor", "calls.json"), `{ bad json ${secretFragment}`);
+  writeFileSync(join(root, "voice", "batches", "B-bad.csv"), "phone,contact_id\n+15125550101,C-1\n");
+  writeFileSync(join(root, "voice", "voice-config.json"), `{ bad json ${secretFragment}`);
+  writeFileSync(join(root, "voice", "consent-ledger.csv"), "phone,contact_id\n");
+  writeFileSync(join(root, "voice", "dnc.txt"), "# synced: 2026-11-01\n");
+  writeFileSync(join(root, "voice", "attempts.csv"), "phone,called_at\n");
+
+  // Exercise the real bridge with malformed local files when agent-team-kit is present.
+  const repoRootWithKit = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+  if (existsSync(join(repoRootWithKit, "agent-team-kit"))) {
+    cpSync(join(repoRootWithKit, "agent-team-kit"), join(root, "agent-team-kit"), {
+      recursive: true,
+      filter: (s) => !s.includes("/tests/.tmp"),
+    });
+    const realApi = createApi({ env: {}, repoRoot: root });
+    for (const out of [await realApi.gates(), await realApi.audit(), await realApi.validateBatch("B-bad")]) {
+      assert.equal(out.status, 500);
+      assert.equal(out.body.error, "gate check failed; see server log");
+      assert.ok(!JSON.stringify(out.body).includes(secretFragment));
+    }
+  }
+
+  // Also ensure any thrown bridge error with sensitive text is never forwarded to the browser.
+  const api = createApi({
+    env: {},
+    repoRoot: root,
+    launchGatesBridge: async () => {
+      throw new SyntaxError(`Unexpected token '${secretFragment}' in JSON`);
+    },
+    auditCallsBridge: async () => {
+      throw new SyntaxError(`Unexpected token '${secretFragment}' in JSON`);
+    },
+    validateBatchBridge: async () => {
+      throw new SyntaxError(`Unexpected token '${secretFragment}' in JSON`);
+    },
+  });
+
+  for (const out of [await api.gates(), await api.audit(), await api.validateBatch("B-bad")]) {
+    assert.equal(out.status, 500);
+    assert.equal(out.body.error, "gate check failed; see server log");
+    assert.ok(!JSON.stringify(out.body).includes(secretFragment));
+  }
 });

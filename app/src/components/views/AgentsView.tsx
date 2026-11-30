@@ -85,7 +85,7 @@ export function AgentsView({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Filter by name, ID, or voice"
                 aria-label="Filter agents"
-                className="w-full pl-9 pr-3 py-1.5 text-sm text-slate-900 bg-slate-50 border border-slate-200 rounded-md placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-slate-400"
+                className="w-full pl-9 pr-3 py-1.5 text-sm text-slate-900 bg-slate-50 border border-slate-200 rounded-md placeholder:text-slate-400 focus:bg-white focus:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
               />
             </div>
 
@@ -100,8 +100,9 @@ export function AgentsView({
                 <button
                   key={value}
                   type="button"
+                  aria-pressed={filter === value}
                   onClick={() => setFilter(value)}
-                  className={`px-3 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-3 py-1 text-xs font-medium rounded transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 whitespace-nowrap shrink-0 cursor-pointer ${
                     filter === value
                       ? "bg-white text-slate-900 shadow-xs"
                       : "text-slate-600 hover:text-slate-900"

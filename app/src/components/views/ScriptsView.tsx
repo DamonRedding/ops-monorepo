@@ -64,7 +64,7 @@ export function ScriptsView({
                 id="script-agent-select"
                 value={current.id}
                 onChange={(e) => onSelectAgent(e.target.value)}
-                className="text-sm font-medium text-slate-900 bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 focus:outline-none focus:bg-white focus:border-slate-400"
+                className="text-sm font-medium text-slate-900 bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 focus:bg-white focus:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
               >
                 {agents.map((a) => (
                   <option key={a.id} value={a.id}>

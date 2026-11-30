@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Bot,
   CheckSquare,
@@ -41,8 +41,8 @@ const NAV_ITEMS: Array<{
   { id: "gates", label: "Gates & Kill Switch", icon: Shield },
 ];
 
-async function fetchJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
+async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(url, { signal });
   const data = (await res.json()) as T & { error?: string };
   if (!res.ok) {
     throw new Error(data.error || `Request failed with status ${res.status}`);
@@ -53,6 +53,12 @@ async function fetchJson<T>(url: string): Promise<T> {
 export default function App() {
   const [activeView, setActiveView] = useState<NavSection>("agents");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== "undefined" ? window.matchMedia("(min-width: 1024px)").matches : true,
+  );
+
+  const openSidebarBtnRef = useRef<HTMLButtonElement | null>(null);
+  const closeSidebarBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const [health, setHealth] = useState<HealthStatus | null>(null);
 
@@ -67,10 +73,13 @@ export default function App() {
   const [batchesError, setBatchesError] = useState<string | null>(null);
   const [batchesData, setBatchesData] = useState<BatchesResponse | null>(null);
   const [selectedBatchId, setSelectedBatchId] = useState("");
+  const selectedBatchIdRef = useRef("");
 
   const [validationLoading, setValidationLoading] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [validationData, setValidationData] = useState<BatchValidationResponse | null>(null);
+  const validationAbortRef = useRef<AbortController | null>(null);
+  const validationReqIdRef = useRef(0);
 
   const [auditLoading, setAuditLoading] = useState(true);
   const [auditError, setAuditError] = useState<string | null>(null);
@@ -79,6 +88,46 @@ export default function App() {
   const [gatesLoading, setGatesLoading] = useState(true);
   const [gatesError, setGatesError] = useState<string | null>(null);
   const [gatesData, setGatesData] = useState<GatesResponse | null>(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const onChange = () => {
+      setIsDesktop(mq.matches);
+      if (mq.matches) setMobileMenuOpen(false);
+    };
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  useEffect(() => {
+    if (!isDesktop && mobileMenuOpen) {
+      closeSidebarBtnRef.current?.focus();
+    }
+  }, [isDesktop, mobileMenuOpen]);
+
+  useEffect(() => {
+    if (isDesktop || !mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMobileMenuOpen(false);
+        openSidebarBtnRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isDesktop, mobileMenuOpen]);
+
+  useEffect(() => {
+    return () => {
+      validationAbortRef.current?.abort();
+    };
+  }, []);
+
+  const closeMobileMenu = () => {
+    setMobileMenuOpen(false);
+    openSidebarBtnRef.current?.focus();
+  };
 
   const loadHealth = useCallback(async () => {
     try {
@@ -112,22 +161,56 @@ export default function App() {
   }, []);
 
   const loadValidation = useCallback(async (batchId: string) => {
+    validationAbortRef.current?.abort();
     if (!batchId) {
+      validationAbortRef.current = null;
       setValidationData(null);
+      setValidationError(null);
+      setValidationLoading(false);
       return;
     }
+
+    const controller = new AbortController();
+    validationAbortRef.current = controller;
+    const reqId = ++validationReqIdRef.current;
+
     setValidationLoading(true);
     setValidationError(null);
+    setValidationData((prev) => (prev?.batchId === batchId ? prev : null));
+
     try {
       const data = await fetchJson<BatchValidationResponse>(
         `/api/batches/${encodeURIComponent(batchId)}/validate`,
+        controller.signal,
       );
+      if (
+        controller.signal.aborted ||
+        reqId !== validationReqIdRef.current ||
+        selectedBatchIdRef.current !== batchId ||
+        data.batchId !== selectedBatchIdRef.current
+      ) {
+        return;
+      }
       setValidationData(data);
     } catch (e) {
+      if ((e as Error).name === "AbortError") return;
+      if (
+        controller.signal.aborted ||
+        reqId !== validationReqIdRef.current ||
+        selectedBatchIdRef.current !== batchId
+      ) {
+        return;
+      }
       setValidationError((e as Error).message);
       setValidationData(null);
     } finally {
-      setValidationLoading(false);
+      if (
+        !controller.signal.aborted &&
+        reqId === validationReqIdRef.current &&
+        selectedBatchIdRef.current === batchId
+      ) {
+        setValidationLoading(false);
+      }
     }
   }, []);
 
@@ -137,10 +220,12 @@ export default function App() {
     try {
       const data = await fetchJson<BatchesResponse>("/api/batches");
       setBatchesData(data);
+      const current = selectedBatchIdRef.current;
       const nextBatchId =
-        selectedBatchId && data.batches.some((b) => b.id === selectedBatchId)
-          ? selectedBatchId
+        current && data.batches.some((b) => b.id === current)
+          ? current
           : data.batches[0]?.id ?? "";
+      selectedBatchIdRef.current = nextBatchId;
       setSelectedBatchId(nextBatchId);
       if (nextBatchId) {
         await loadValidation(nextBatchId);
@@ -152,7 +237,7 @@ export default function App() {
     } finally {
       setBatchesLoading(false);
     }
-  }, [loadValidation, selectedBatchId]);
+  }, [loadValidation]);
 
   const loadAudit = useCallback(async () => {
     setAuditLoading(true);
@@ -190,11 +275,10 @@ export default function App() {
 
   useEffect(() => {
     refreshAll();
-    // Initial boot load only; subsequent refreshes happen via user actions.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [refreshAll]);
 
   const handleSelectBatch = (batchId: string) => {
+    selectedBatchIdRef.current = batchId;
     setSelectedBatchId(batchId);
     void loadValidation(batchId);
   };
@@ -218,23 +302,26 @@ export default function App() {
   if (auditData?.source === "synthetic") {
     syntheticSources.push("post-call audit");
   }
-  if (gatesData?.source === "synthetic") {
+  if (gatesData?.source === "synthetic" || gatesData?.killSwitch.source === "synthetic") {
     syntheticSources.push("launch gates");
   }
   const usingSynthetic = syntheticSources.length > 0;
+  const sidebarInert = !isDesktop && !mobileMenuOpen;
 
   return (
     <div className="min-h-screen flex bg-[#F8FAFC] text-slate-900">
       {mobileMenuOpen && (
         <div
           className="fixed inset-0 bg-slate-900/30 z-30 lg:hidden"
-          onClick={() => setMobileMenuOpen(false)}
+          onClick={closeMobileMenu}
           aria-hidden="true"
         />
       )}
 
       <aside
         aria-label="Console navigation"
+        aria-hidden={sidebarInert || undefined}
+        inert={sidebarInert || undefined}
         className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 flex flex-col transition-transform duration-150 lg:static lg:translate-x-0 ${
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         }`}
@@ -244,10 +331,11 @@ export default function App() {
             Voice Ops Console
           </span>
           <button
+            ref={closeSidebarBtnRef}
             type="button"
-            onClick={() => setMobileMenuOpen(false)}
+            onClick={closeMobileMenu}
             aria-label="Close navigation menu"
-            className="lg:hidden p-1.5 text-slate-500 hover:text-slate-900 rounded-md cursor-pointer"
+            className="lg:hidden p-1.5 text-slate-500 hover:text-slate-900 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -263,7 +351,7 @@ export default function App() {
                 type="button"
                 onClick={() => handleNavigate(item.id)}
                 aria-current={active ? "page" : undefined}
-                className={`w-full flex items-center gap-3 px-3 py-2 text-sm rounded-md transition-colors text-left whitespace-nowrap cursor-pointer ${
+                className={`w-full flex items-center gap-3 px-3 py-2 text-sm rounded-md transition-colors text-left whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 cursor-pointer ${
                   active
                     ? "bg-slate-900 text-white font-medium"
                     : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
@@ -285,10 +373,12 @@ export default function App() {
         <header className="h-14 px-4 sm:px-6 bg-white border-b border-slate-200 flex items-center justify-between gap-8 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
+              ref={openSidebarBtnRef}
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden p-1.5 text-slate-600 hover:text-slate-900 border border-slate-200 rounded-md cursor-pointer"
+              aria-expanded={mobileMenuOpen}
+              className="lg:hidden p-1.5 text-slate-600 hover:text-slate-900 border border-slate-200 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 cursor-pointer"
             >
               <Menu className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -303,7 +393,7 @@ export default function App() {
             type="button"
             onClick={refreshAll}
             disabled={isRefreshing}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 text-xs font-medium text-slate-900 bg-white border border-slate-300 rounded-md hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 text-xs font-medium text-slate-900 bg-white border border-slate-300 rounded-md hover:bg-slate-50 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} aria-hidden="true" />
             Refresh
